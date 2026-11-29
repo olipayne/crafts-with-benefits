@@ -56,8 +56,35 @@ function G.tradeIntent(text)
 end
 
 -- Direct H1 announcements only. No asks, replies, relays or saved records.
-local professions={alchemy=true,blacksmithing=true,enchanting=true,engineering=true,
-    leatherworking=true,tailoring=true,cooking=true,inscription=true,jewelcrafting=true,["first aid"]=true}
+G.professions={
+    [171]={"Alchemy","alchemist"}, [164]={"Blacksmithing","blacksmith"},
+    [333]={"Enchanting","enchant","enchanter"}, [202]={"Engineering","engineer"},
+    [165]={"Leatherworking","leatherworker","lw"}, [197]={"Tailoring","tailor"},
+    [185]={"Cooking","cook","chef"}, [129]={"First Aid","medic"},
+    [755]={"Jewelcrafting","jewelcrafter"}, [773]={"Inscription","scribe"},
+    [186]={"Mining","miner","smelting"}, [182]={"Herbalism","herbalist"},
+    [393]={"Skinning","skinner"}, [356]={"Fishing","fisher"}
+}
+local localized={}
+function G.professionLabel(id)
+    if localized[id] then return localized[id] end
+    local api=C_TradeSkillUI
+    if api and api.GetTradeSkillDisplayName then
+        local ok,label=pcall(api.GetTradeSkillDisplayName,id)
+        if ok and type(label)=="string" and label~="" then localized[id]=label; return label end
+    end
+    return (id==333 and G.enchantLabel) or G.professions[id][1]
+end
+function G.professionID(query)
+    local key=fold(query)
+    for id,names in pairs(G.professions) do
+        for _,name in ipairs(names) do if key==fold(name) then return id end end
+        if key==fold(G.professionLabel(id)) then return id end
+    end
+    if G.enchantTerms(key)=="enchant" then return 333 end
+end
+local professions={}
+for _,names in pairs(G.professions) do professions[fold(names[1])]=true end
 G.broadcasts={}
 G.signal={count=0,start=0}
 function G.hearProfession(msg,who)
@@ -123,8 +150,8 @@ function G.directoryResults(list,query)
         if now-r.heard>=900 then G.broadcasts[owner]=nil
         elseif not present[owner] and G.allowed(owner) then
             for profession in pairs(r.professions) do
-                if M.matches(profession,query) then
-                    list[#list+1]={kind="broadcast",owner=owner,name=profession,heard=r.heard}
+                if M.matches(profession,query) or professions[profession] and G.professionID(profession)==G.professionID(query) then
+                    list[#list+1]={kind="broadcast",owner=owner,name=G.professionLabel(G.professionID(profession)),heard=r.heard}
                     present[owner]=true
                     break
                 end
@@ -140,7 +167,7 @@ function G.directoryResults(list,query)
             if not present[owner] and G.allowed(owner) and not G.exchange.io.isMe(owner) then
                 for profession,p in pairs(c.profs) do
                     if type(profession)=="string" and type(p)=="table" and
-                        (M.matches(profession,query) or (type(p.name)=="string" and M.matches(p.name,query))) then
+                        (M.matches(profession,query) or (professions[profession] and G.professionID(profession)==G.professionID(query)) or (type(p.name)=="string" and M.matches(p.name,query))) then
                         list[#list+1]={kind="directory",owner=owner,name=type(p.name)=="string" and p.name or profession,heard=c.seen}
                         break
                     end

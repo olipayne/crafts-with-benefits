@@ -47,12 +47,18 @@ function E:search(query)
             self.rows[k] = {kind="lead",owner=r.owner,id=r.id,name=r.name,untilTime=r.untilTime}
         end
     end
-    self:send(nil,"Q",self.request,query)
+    local line=G.professionID and G.professionID(query)
+    self:send(nil,"Q",self.request,line and G.professions[line][1] or query)
     return true, "Listening for crafters. New matches appear here."
 end
 
-function E:emitOffer(target, token, id, recipe)
+function E:emitOffer(target, token, id, recipe, line)
     local now = self.io.now()
+    if line then
+        self:send(target,"F",token,id,recipe.name,self.io.zone(),self.db.meet,
+            M.pack(recipe.mats),self.db.relay and not self.db.social and now+86400 or 0,line)
+        return
+    end
     self:send(target,"O",token,id,recipe.name,self.io.zone(),self.db.meet,
         M.pack(recipe.mats),self.db.relay and not self.db.social and now+86400 or 0)
 end
@@ -141,7 +147,7 @@ function E:prune()
     end
 end
 
-local arity={H=3,Q=3,O=8,L=6,A=5,P=7,N=5,B=2,K=2,X=2,D=3}
+local arity={H=3,Q=3,F=9,O=8,L=6,A=5,P=7,N=5,B=2,K=2,X=2,D=3}
 function E:receive(sender,wire,public)
     if not validName(sender) or type(wire)~="string" or #wire>250 or wire:find("[|\r\n]") then return end
     local f={}
@@ -162,11 +168,12 @@ function E:receive(sender,wire,public)
         if (self.rates[gate] or 0)>now or M.count(self.rates)>=256 then return end
         self.rates[gate]=now+2
         local ids={}
+        local line=G.professionID and G.professionID(f[3])
         if self:available() then
-            for id,r in pairs(self.db.recipes) do if M.matches(r.name,f[3]) then ids[#ids+1]=id end end
+            for id,r in pairs(self.db.recipes) do if (line and line==r.profession) or M.matches(r.name,f[3]) then ids[#ids+1]=id end end
         end
         table.sort(ids)
-        for i=1,math.min(6,#ids) do self:emitOffer(sender,f[2],ids[i],self.db.recipes[ids[i]]) end
+        for i=1,math.min(6,#ids) do self:emitOffer(sender,f[2],ids[i],self.db.recipes[ids[i]],line and self.db.recipes[ids[i]].profession==line and line) end
         local sent=0
         for _,r in pairs(self.db.leads) do
             if sent>=3 then break end
@@ -175,9 +182,15 @@ function E:receive(sender,wire,public)
                 sent=sent+1
             end
         end
-    elseif op=="O" or op=="L" then
+    elseif op=="O" or op=="F" or op=="L" then
+        local profession
+        if op=="F" then
+            profession=tonumber(f[9])
+            if not profession or not G.professionID or G.professionID(self.query)~=profession then return end
+            op="O"
+        end
         local id=M.integer(f[3],9999999)
-        if f[2]~=self.request or not id or #f[4]>90 or not M.matches(f[4],self.query) then return end
+        if f[2]~=self.request or not id or #f[4]>90 or (not profession and not M.matches(f[4],self.query)) then return end
         local owner=op=="O" and sender or f[5]
         if not validName(owner) or self.io.isMe(owner) or (self.io.allowed and not self.io.allowed(owner)) then return end
         local k=key(owner,id)

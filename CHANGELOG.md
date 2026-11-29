@@ -1,3 +1,9 @@
+## 0.2.0 — professions and resale
+
+- Browse professions or search by role, recipe or linked item. Open CWB shops can answer a profession search with material-aware quotes for matching recipes.
+- Check multiple profession links from the same advertiser, including Tailoring, Cooking and Alchemy. Verify learned recipes against the linked owner and profession.
+- Select a current quote to estimate resale profit for one craft using your own expected net proceeds and material valuation.
+
 ## 0.1.4
 
 - Dismiss an automatically inspected profession book after checking it. A manual profession link click keeps the book open.

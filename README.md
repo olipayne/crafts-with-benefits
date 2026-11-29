@@ -10,7 +10,8 @@ Find a WoW Forever crafter, see the price with the reagents in your own bags, an
 
 Unzip the release into `World of Warcraft/_forever_/Interface/AddOns/`. The manifest should be directly inside `CraftsWithBenefits/`. Reload the client UI. Open the addon compartment or type **/cwb**.
 
-- **Buying** — search “run speed”, type a recipe name, or shift-click gear into the field. Alt+Shift+click on supported item links also opens the finder. The gear shortcut searches the item's slot. Check any item-specific restrictions in game. Select a result to see materials. Switch between your bags and full seller supply, compare by zone or total, then whisper or request the quote.
+- **Buying** — choose **Professions → Tailoring**, type a role such as “alchemist”, search “Runecloth Bag”, or shift-click the item you want made. Alt+Shift+click on supported item links also opens the finder. The gear shortcut searches the item's slot. Check any item-specific restrictions in game. Select a result to see materials. Switch between your bags and full seller supply, compare by zone or total, then whisper or request the quote.
+- **Crafting for resale** — select a current quote and open **Resale estimate**. Enter the expected sale proceeds after fees for the full output of one craft and the value of the materials you bring. The estimate deducts both your material value and the crafter’s quote.
 - **Selling** — open your own profession windows once. Under **Shop**, set your fee in gold and meeting point, then open for 30 minutes. For a different fee on one recipe, select it and save the override. To supply a reagent yourself, set its per-unit gold price. Blank requires the buyer to bring it; zero supplies it free. Unit prices apply across your recipes. The Inbox shows recent matching Trade requests while you're open.
 - **Booking** — **Orders** shows who brings each reagent, the agreed total and meeting point. The seller clicks **Accept & invite**. Accepted orders reserve seller stock for 15 minutes within the addon. Close the order after trade or cancellation. Players still carry out and confirm the actual trade in WoW.
 - **Sharing** — select a recipe in Shop and choose **Share**. The copyable link contains its name and material list in the URL fragment. The static page gives guildmates a materials list and an in-game search command. Favorites, player names, quotes, and presence stay in game.
@@ -25,7 +26,7 @@ With **Recipe referrals** enabled, the buyer may cache the recipe and its origin
 
 ## Scope of the first release
 
-Targets Forever interface 16001. UI and chat intent matching are in English. Quotes cover one craft with fixed, item-based required reagents. Alternative-reagent recipes and known bind-on-pickup outputs are skipped. Cooldowns, special workstations, exact distance, and layer reachability require player confirmation. Stored leads can remain visible after a shop closes. Orders are session-local and clear on reload. Web recipe cards are hosted on GitHub Pages and can also be served on Cloudflare as static files.
+Targets Forever interface 16001. The interface is partially localized. Quotes cover one craft with fixed, item-based required reagents. Alternative-reagent recipes and known bind-on-pickup outputs are skipped. Cooldowns, special workstations, exact distance, and layer reachability require player confirmation. Stored leads can remain visible after a shop closes. Orders are session-local and clear on reload. Web recipe cards are hosted on GitHub Pages and can also be served on Cloudflare as static files.
 
 Lua simulations exercise direct and relayed discovery, full and partial supply, reservations and identity. A live two-player test is still needed for channel reach, invites, trade, and native layout. See the [comparison test](research/player-feedback.md#how-to-judge-improvement).
 
@@ -43,11 +44,13 @@ The package appears in `dist/`. CI runs tests on both interpreters, checks the m
 
 Contributions and reproducible bug reports are welcome. Include the client build, language, addon version, and whether you tested with one or two players. MIT licensed.
 
-### Finding a crafter with Linked Inn installed
+### Finding crafters before they install CWB
 
-Choose **Enchanting** in Find or type a profession into the search box. When Linked Inn 1.6.x is loaded, the finder can also show professions from its local directory for your realm and faction, seen in the last 24 hours. A directory result can open a whisper. Recent Trade adverts and direct quotes rank ahead of directory entries. Directory entries stay on your client and respect the guild-and-friends filter. This integration requires no server, account or separate sign-up.
+CWB listens to same-realm Linked Inn profession announcements even when the buyer has only CWB installed. During an item search, CWB can also check a seller’s publicly linked profession book for a learned recipe. Gathering professions can appear as profession leads. Quotes require a supported recipe.
 
-The Enchanting shortcut, navigation tabs, Search and Whisper use the client locale. Enchanting searches and common Trade phrases recognize English, French, German, Spanish, Italian, Portuguese, Russian, Simplified and Traditional Chinese, and Korean. Recipe names, slang and the remaining interface text have partial language coverage.
+Choose **Professions** in Find or type a profession into the search box. When Linked Inn 1.6.x is loaded, the finder can also show professions from its local directory for your realm and faction, seen in the last 24 hours. A directory result can open a whisper. Recent Trade adverts and direct quotes rank ahead of directory entries. Directory entries stay on your client and respect the guild-and-friends filter. This integration requires no server, account or separate sign-up.
+
+Profession names use the game’s localized labels when available. The navigation tabs, Search and Whisper use the client locale. Enchanting searches and common Trade phrases recognize English, French, German, Spanish, Italian, Portuguese, Russian, Simplified and Traditional Chinese, and Korean. Recipe names, slang and the remaining interface text have partial language coverage.
 
 ### Finding a specific enchant on a fresh client
 

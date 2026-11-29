@@ -62,7 +62,8 @@ assert(not G.adverts.Away and G.customers.Customer and not G.adverts.Customer)
 assert(G.Model.matches("Enchant Boots - Minor Speed","enchanter"))
 assert(not G.Model.matches("[Enchanting] LFW","Minor Speed"))
 print("PASS live advert formats, profession intent and services channel")
-assert(G.queryFrom("|Hitem:1|h[Slippers]|h")=="boots")
+assert(G.queryFrom("|Hitem:1|h[Slippers]|h")=="Slippers")
+assert(G.queryFrom("enchant |Hitem:1|h[Slippers]|h")=="boots")
 assert(G.exchange.io.isMe("Test Surname-Realm") and not G.exchange.io.isMe("Test Other-Realm"))
 for _,tab in ipairs({"Find","Shop","Inbox","Orders","Find","Shop"}) do G.show(tab) end
 local count=#frames
@@ -131,9 +132,9 @@ G.exchange.query="Crusader"
 G.findVisible=function() return true end
 local link="|Htrade:Player-123-ABC:7413:333|h[Enchantement]|h"
 event(nil,"CHAT_MSG_CHANNEL",link,"Book Seller",nil,nil,nil,nil,2,nil,"Trade",nil,nil,"Player-123-ABC")
-local ad=assert(G.adverts["Book Seller"])
+local ad=assert(G.adverts["Book Seller/333"])
 assert(ad.link and not ad.verified)
-assert(not G.enchantLink(link,"Player-999-ABC"))
+assert(not next(G.professionLinks(link,"Player-999-ABC")))
 C_TradeSkillUI.IsTradeSkillLinked=function() return true,"Book Seller" end
 C_TradeSkillUI.GetAllRecipeIDs=function() return {50} end
 local learned=false
@@ -149,3 +150,19 @@ print("PASS link provenance, linked owner, learned recipe verification and separ
 
 heard("H1|tp9emv|PALADIN|alchemy~7p~8c~1a;cooking~5~23~4||6940||J","Observed")
 assert(G.broadcasts.Observed.professions.alchemy)
+
+local tailor="|Htrade:Player-123-ABC:3910:197|h[Tailoring]|h"
+event(nil,"CHAT_MSG_CHANNEL",link.." "..tailor,"Book Seller",nil,nil,nil,nil,2,nil,"Trade",nil,nil,"Player-123-ABC")
+assert(G.adverts["Book Seller/333"] and G.adverts["Book Seller/197"])
+G.adverts["Book Seller/333"]=nil
+G.exchange.query="Runecloth Bag"
+C_TradeSkillUI.GetRecipeInfo=function() return {name="Runecloth Bag",learned=true} end
+G.checkAdvertisedBooks(); G.checkAdvertisedBooks()
+assert(not G.adverts["Book Seller/197"].verified)
+C_TradeSkillUI.GetBaseProfessionInfo=function() return {professionID=197} end
+G.checkAdvertisedBooks()
+assert(G.adverts["Book Seller/197"].verified.name=="Runecloth Bag")
+for id,names in pairs(G.professions) do
+    assert(G.professionID(names[1])==id and G.professionID(names[2])==id)
+end
+print("PASS multiple advertised professions, matching linked profession, tailoring recipe and profession aliases")

@@ -9,11 +9,14 @@ if hooksecurefunc and type(SetItemRef)=="function" then
 end
 local function short(name) return name and name:match("^[^%-]+") end
 
-function G.enchantLink(text,guid)
-    if type(guid)~="string" or #guid>64 then return end
-    for owner,spell in text:gmatch("|Htrade:(Player%-%w+%-%w+):(%d+):333|h") do
-        if owner==guid then return "trade:"..owner..":"..spell..":333" end
+function G.professionLinks(text,guid)
+    local links={}
+    if type(guid)~="string" or #guid>64 then return links end
+    for owner,spell,line in text:gmatch("|Htrade:(Player%-%w+%-%w+):(%d+):(%d+)|h") do
+        local id=tonumber(line)
+        if owner==guid and G.professions[id] then links[id]="trade:"..owner..":"..spell..":"..line end
     end
+    return links
 end
 
 local function read(job,api)
@@ -22,7 +25,7 @@ local function read(job,api)
     local linked,owner=api.IsTradeSkillLinked()
     if not linked or short(owner)~=short(job.ad.owner) then return end
     local profession=api.GetBaseProfessionInfo()
-    if not profession or profession.professionID~=333 then return end
+    if not profession or profession.professionID~=(job.ad.profession or 333) then return end
     local ids=api.GetAllRecipeIDs()
     if not ids or #ids==0 then return end
     for _,id in ipairs(ids) do
@@ -41,7 +44,7 @@ function G.checkAdvertisedBooks()
     local now=GetServerTime()
     if active then
         local job=active
-        if query~=job.query or G.adverts[job.ad.owner]~=job.ad then active=nil; return end
+        if query~=job.query or G.adverts[job.key]~=job.ad then active=nil; return end
         if read(job,api) or now-job.start>=6 then
             active=nil
             local linked,owner=api.IsTradeSkillLinked()
@@ -49,14 +52,14 @@ function G.checkAdvertisedBooks()
         end
         return
     end
-    if not query or query=="" or G.enchantTerms(query)=="enchant" then return end
+    if not query or query=="" or G.professionID(query) then return end
     if (ProfessionsFrame and ProfessionsFrame:IsShown()) or (TradeSkillFrame and TradeSkillFrame:IsShown()) then return end
     for link,stamp in pairs(attempted) do if now-stamp>=60 then attempted[link]=nil end end
-    for _,ad in pairs(G.adverts) do
-        if ad.link and now-ad.heard<600 and not attempted[ad.link] and G.allowed(ad.owner)
+    for key,ad in pairs(G.adverts) do
+        if ad.link and now-ad.heard<600 and not attempted[ad.link.."|"..query] and G.allowed(ad.owner)
             and not (ad.verified and G.Model.matches(ad.verified.name,query)) then
-            attempted[ad.link]=now
-            active={ad=ad,query=query,start=now}
+            attempted[ad.link.."|"..query]=now
+            active={key=key,ad=ad,query=query,start=now}
             tooltip=tooltip or CreateFrame("GameTooltip","CraftsWithBenefitsBookTip",UIParent,"GameTooltipTemplate")
             tooltip:SetOwner(UIParent,"ANCHOR_NONE")
             local ok=pcall(tooltip.SetHyperlink,tooltip,ad.link)

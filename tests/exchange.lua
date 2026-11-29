@@ -1,5 +1,6 @@
 local G={}
 assert(loadfile("CraftsWithBenefits/Model.lua"))("CWB",G)
+assert(loadfile("CraftsWithBenefits/Discovery.lua"))("CWB",G)
 assert(loadfile("CraftsWithBenefits/Exchange.lua"))("CWB",G)
 local M=G.Model
 local now=10000
@@ -76,3 +77,10 @@ for _,bad in ipairs({"","O","Q\tbad","P\ta\tb\tc\td\t-1\tx",string.rep("q",251)}
     buyer:receive("Peer",bad,false)
 end
 print("PASS price and zone ranking, malformed packets")
+
+now=now+120
+seller.db.recipes[41599]={name="Frostweave Bag",profession=197,mats={}}
+assert(seller:open()); assert(first:search("tailor")); drain()
+assert(first.rows["Mira-Realm/41599"].total==seller.db.fee)
+assert(not first.rows["Mira-Realm/100"])
+print("PASS profession query returns a quoted tailoring recipe")

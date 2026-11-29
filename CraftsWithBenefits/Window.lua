@@ -70,9 +70,22 @@ local function listing(y,count,entries,paint,click)
     rerender()
 end
 
+local function gold(v)
+    local n=tonumber(v)
+    return n and n>=0 and M.integer(math.floor(n*10000+0.5),999999999)
+end
+local function flyout(width,height)
+    local panel=CreateFrame("Frame",nil,body,"BackdropTemplate")
+    panel:SetSize(width,height); panel:SetPoint("TOPRIGHT",0,-18)
+    panel:SetFrameStrata("FULLSCREEN_DIALOG"); panel:EnableMouse(true)
+    panel:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8"})
+    panel:SetBackdropColor(0.09,0.08,0.07,1)
+    panel:Hide()
+    return panel
+end
 local function find()
     local e=G.exchange
-    label(body,0,0,"Recipe, effect or linked gear","GameFontNormal")
+    label(body,0,0,"Find a profession, recipe or effect","GameFontNormal")
     local search=input(body,5,20,315,e.query)
     searchBox=search
     local function run()
@@ -80,7 +93,18 @@ local function find()
         status(e:search(G.queryFrom(search:GetText()))); rerender()
     end
     search:SetScript("OnEnterPressed",run)
-    button(body,542,-8,128,G.enchantLabel,function() search:SetText(G.enchantLabel); run() end)
+    local menu=flyout(340,242)
+    local names={}
+    for id in pairs(G.professions) do names[#names+1]=G.professionLabel(id) end
+    table.sort(names)
+    for i,name in ipairs(names) do
+        local choice=name
+        button(menu,6+((i-1)%2)*165,5+math.floor((i-1)/2)*28,161,choice,function()
+            menu:Hide(); search:SetText(choice); run()
+        end)
+    end
+    button(menu,170,207,161,"Close",function() menu:Hide() end)
+    button(body,542,-8,128,"Professions",function() menu:SetShown(not menu:IsShown()) end)
     button(body,328,20,72,"Search",run)
     local bags=button(body,407,20,130,e.useBags==false and "Crafter's mats" or "Use my bags",function(self)
         e.useBags=e.useBags==false
@@ -92,9 +116,34 @@ local function find()
         e.cheapest=not e.cheapest; self:SetText(e.cheapest and "Lowest total" or "Same zone first"); rerender()
     end)
     local book,whisper,favorite
-    local function rowKey(r) return r.owner.."/"..(r.id or "chat") end
+    local function rowKey(r) return r.owner.."/"..(r.id or r.profession or "chat") end
     local current
-    local detail=label(body,0,324,"","GameFontHighlight",660)
+    local calculator=flyout(410,200)
+    label(calculator,12,10,"Resale estimate for one craft","GameFontNormal")
+    local item=label(calculator,12,34,"","GameFontHighlight",390)
+    label(calculator,12,64,"Sale proceeds after fees (gold)")
+    label(calculator,12,96,"Value of your materials (gold)")
+    local sale=input(calculator,272,57,115)
+    local materials=input(calculator,272,90,115)
+    local result=label(calculator,12,133,"","GameFontHighlight",390)
+    local target
+    button(calculator,12,164,150,"Estimate",function()
+        local net,cost=gold(sale:GetText()),gold(materials:GetText())
+        if not current or current~=target or not current.total or current.expires<=e.io.now() then
+            result:SetText("Select a current quote."); return
+        end
+        if not net or not cost then result:SetText("Enter both amounts in gold."); return end
+        local margin=net-cost-current.total
+        result:SetText((margin<0 and "Estimated loss: " or "Estimated profit: ")..M.money(math.abs(margin)))
+    end)
+    button(calculator,275,164,115,"Close",function() calculator:Hide() end)
+    local resale=button(body,528,310,142,"Resale estimate",function()
+        if not current or not current.total then return end
+        target=current; item:SetText(current.name.." · Quote "..M.money(current.total))
+        sale:SetText(""); materials:SetText(current.held=="" and "0" or "")
+        result:SetText(""); menu:Hide(); calculator:Show()
+    end)
+    local detail=label(body,0,324,"","GameFontHighlight",510)
     listing(60,5,function()
         local list={}
         for _,r in pairs(e.rows) do list[#list+1]=r end
@@ -102,20 +151,22 @@ local function find()
             if G.allowed(r.owner) and e.io.now()-r.heard<600 then
                 if r.verified and M.matches(r.verified.name,e.query) then
                     list[#list+1]={kind="verified",name=r.verified.name,id=r.verified.id,owner=r.owner,heard=r.heard}
-                elseif M.matches(r.name,e.query) then list[#list+1]=r end
+                elseif M.matches(r.name,e.query) or (r.profession and r.profession==G.professionID(e.query)) then list[#list+1]=r end
             end
         end
         G.directoryResults(list,e.query)
         M.sort(list,e.io.zone(),e.cheapest,e.db.favorites)
         current=nil
         for _,r in ipairs(list) do if rowKey(r)==selected then current=r end end
+        resale:SetEnabled(current and current.total~=nil or false)
+        if current~=target then calculator:Hide() end
         if current then
             local r=current
             if r.mats then
                 detail:SetText("You bring   "..G.materialText(r.held).."\nRecipe needs   "..G.materialText(M.pack(r.mats)))
             else detail:SetText(r.kind=="verified" and "Learned recipe verified in the advertised book. Whisper for a price and meeting place." or (r.kind=="directory" or r.kind=="broadcast") and "Profession recorded by Linked Inn. Whisper to ask about recipes, price and availability." or r.kind=="advert" and r.name or "Another player remembers this recipe. Whisper to check availability.") end
         else detail:SetText(#list>0 and "Select a crafter to see materials and contact options." or
-            "Try an effect such as run speed, a recipe name, or shift-click a piece of gear into the search box.") end
+            "Try an effect such as run speed, a recipe name, or shift-click the item you want made.") end
         if favorite then favorite:SetEnabled(current~=nil); favorite:SetText(current and e.db.favorites[current.owner] and "Remove favorite" or "Save favorite") end
         if book then book:SetEnabled(current and (current.total~=nil or current.kind=="lead") or false)
             book:SetText(current and current.kind=="lead" and "Check availability" or "Request booking"); whisper:SetEnabled(current~=nil) end
@@ -154,10 +205,6 @@ local function find()
     rerender()
 end
 
-local function gold(v)
-    local n=tonumber(v)
-    return n and n>=0 and M.integer(math.floor(n*10000+0.5),999999999)
-end
 local function shop()
     local e=G.exchange
     label(body,0,0,"Meeting place","GameFontNormal")
@@ -361,6 +408,6 @@ end
 if type(HandleModifiedItemClick)=="function" then
     hooksecurefunc("HandleModifiedItemClick",function(link)
         if not link or not IsAltKeyDown() or not IsShiftKeyDown() or InCombatLockdown() then return end
-        SlashCmdList.CRAFTSWITHBENEFITS(link)
+        SlashCmdList.CRAFTSWITHBENEFITS("enchant "..link)
     end)
 end

@@ -213,11 +213,14 @@ local function onTrade(text,sender,base,channelID,guid)
     local trade=(_G.TRADE or "Trade"):lower()
     local channelName=base:lower():gsub("%s*%-.*$", "")
     if channelID~=2 and channelName~=trade and channelName~="trade (services)" then return end
-    local link=G.enchantLink(text,guid)
+    local links=G.professionLinks(text,guid)
     text=text:gsub("|H.-|h(.-)|h","%1"):gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
     local low=text:lower()
     local intent=G.tradeIntent(text)
-    if intent=="closed" then G.adverts[sender]=nil; return end
+    if intent=="closed" then
+        for key,ad in pairs(G.adverts) do if ad.owner==sender then G.adverts[key]=nil end end
+        return
+    end
     if intent=="buyer" then
         if not G.exchange:available() then return end
         local r=G.matchCustomer(low,G.exchange.db.recipes)
@@ -233,11 +236,17 @@ local function onTrade(text,sender,base,channelID,guid)
         end
         return
     end
-    if intent~="seller" and not link then return end
-    if not link and (not G.exchange.query or G.exchange.query=="" or not M.matches(text,G.exchange.query)) then return end
-    local old=G.adverts[sender]
-    G.adverts[sender]={kind="advert",name=link and G.enchantLabel or M.clean(text,250),owner=sender,heard=GetServerTime(),link=link,verified=old and link and old.link==link and old.verified or nil}
-    if M.count(G.adverts)>100 then
+    if next(links) then
+        for id,link in pairs(links) do
+            local key=sender.."/"..id
+            local old=G.adverts[key]
+            G.adverts[key]={kind="advert",name=G.professionLabel(id),profession=id,owner=sender,
+                heard=GetServerTime(),link=link,verified=old and old.link==link and old.verified}
+        end
+    elseif intent=="seller" and G.exchange.query~="" and M.matches(text,G.exchange.query) then
+        G.adverts[sender]={kind="advert",name=M.clean(text,250),owner=sender,heard=GetServerTime()}
+    else return end
+    while M.count(G.adverts)>100 do
         local oldest
         for who,r in pairs(G.adverts) do if not oldest or r.heard<G.adverts[oldest].heard then oldest=who end end
         G.adverts[oldest]=nil
@@ -270,7 +279,7 @@ frame:SetScript("OnEvent",function(_,event,...)
     elseif event=="CHAT_MSG_CHANNEL" or event=="CHAT_MSG_YELL" then
         local text,sender,_,_,_,_,channelID,_,base,_,_,guid=...
         if event=="CHAT_MSG_YELL" then
-            if type(text)~="string" or (issecretvalue and (issecretvalue(text) or issecretvalue(guid))) or not G.enchantLink(text,guid) then return end
+            if type(text)~="string" or (issecretvalue and (issecretvalue(text) or issecretvalue(guid))) or not next(G.professionLinks(text,guid)) then return end
             channelID=2
             base=""
         end
@@ -293,14 +302,16 @@ local slots={INVTYPE_FEET="boots",INVTYPE_HAND="gloves",INVTYPE_CHEST="chest",IN
 function G.matchCustomer(text,recipes)
     -- Generic profession requests stay visibly generic. A tied recipe match needs clarification.
     text=G.enchantTerms(text)
-    local named={enchanter=333,enchant=333,blacksmith=164,tailor=197,leatherworker=165,lw=165,
-        alchemist=171,engineer=202}
+    local requested={}
+    for token in text:gmatch("%S+") do
+        local id=G.professionID(token)
+        if id then requested[id]=true end
+    end
+    if text:find("first aid",1,true) then requested[129]=true end
     local generic=false
     local best,score,tie=nil,0,false
     for _,r in pairs(recipes) do
-        for token in text:gmatch("[%a]+") do
-            if named[token] and named[token]==r.profession then generic=true end
-        end
+        if requested[r.profession] then generic=true end
         local n=0
         for word in r.name:lower():gmatch("[%w]+") do
             if word~="enchant" and word~="minor" and word~="greater" and word~="lesser" and #word>2 and text:find("%f[%w]"..word.."%f[%W]") then n=n+1 end
@@ -312,7 +323,7 @@ function G.matchCustomer(text,recipes)
 end
 function G.queryFrom(text)
     local id=text:match("|Hitem:(%d+)")
-    if id then
+    if id and text:lower():match("^enchant%s") then
         local _,_,_,slot=C_Item.GetItemInfoInstant(tonumber(id))
         if slots[slot] then return slots[slot] end
     end
