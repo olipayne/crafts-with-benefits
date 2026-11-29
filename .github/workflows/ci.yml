@@ -11,7 +11,7 @@ jobs:
       matrix:
         runtime: [lua5.1, luajit]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sudo apt-get update -qq && sudo apt-get install -y lua5.1 luajit
       - run: luac5.1 -p CraftsWithBenefits/*.lua
       - run: ${{ matrix.runtime }} tests/exchange.lua
