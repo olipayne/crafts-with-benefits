@@ -97,7 +97,7 @@ local function find()
         local list={}
         for _,r in pairs(e.rows) do list[#list+1]=r end
         for _,r in pairs(G.adverts) do
-            if e.io.now()-r.heard<600 and M.matches(r.name,e.query) then list[#list+1]=r end
+            if G.allowed(r.owner) and e.io.now()-r.heard<600 and M.matches(r.name,e.query) then list[#list+1]=r end
         end
         M.sort(list,e.io.zone(),e.cheapest,e.db.favorites)
         current=nil

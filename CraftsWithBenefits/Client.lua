@@ -44,6 +44,7 @@ function G.toggleScope()
     e.db.social=not e.db.social
     refreshContacts()
     e.rows,e.db.leads,G.adverts,G.customers,queue={},{},{},{},{}
+    e.db.adverts=G.adverts
     e.request=""
     e.message=e.db.social and "Discovery limited to guild and WoW friends. Search again." or "Realm discovery enabled. Search again."
 end
@@ -158,12 +159,22 @@ local function scheduleScan()
     pending=true
     C_Timer.After(0.6,function() pending=false; scan() end)
 end
+local function pruneAdverts()
+    local now=GetServerTime()
+    for who,r in pairs(G.adverts) do
+        if type(r)~="table" or type(r.heard)~="number" or r.heard>now or now-r.heard>=600 then
+            G.adverts[who]=nil
+        end
+    end
+end
 local function login()
     CraftsWithBenefitsDB=CraftsWithBenefitsDB or {}
     local db=CraftsWithBenefitsDB
     for _,k in ipairs({"recipes","fees","prices","leads","favorites"}) do db[k]=db[k] or {} end
     db.fee,db.meet=db.fee or 0,db.meet or ""
-    G.adverts,G.customers={},{}
+    db.adverts=db.adverts or {}
+    G.adverts,G.customers=db.adverts,{}
+    pruneAdverts()
     G.exchange=G.Exchange.new({now=GetServerTime,zone=zone,stock=G.stock,ready=ready,isMe=own,allowed=G.allowed,
         invite=function(name)
             if ready() and (not IsInGroup() or UnitIsGroupLeader("player")) then
@@ -175,6 +186,7 @@ local function login()
     C_Timer.NewTicker(0.25,flush)
     C_Timer.NewTicker(1,function()
         G.exchange:prune()
+        pruneAdverts()
         for who,entry in pairs(G.customers) do
             if GetServerTime()-entry.heard>=600 then G.customers[who]=nil end
         end
@@ -210,9 +222,11 @@ local function onTrade(text,sender,base)
         end
         return
     end
-    local listedProfession=low:find("[enchanting]",1,true)
+    local frenchEnchant=low:find("[enchantement",1,true)
+    local listedProfession=low:find("[enchanting]",1,true) or frenchEnchant
     local available=low:match("%f[%a]available%f[%A]") and not low:match("%f[%a]not%s+available")
-    if not ((listedProfession and available) or low:match("%f[%a]lfw%f[%A]") or low:match("%f[%a]wts%f[%A]") or low:find("your mats",1,true)) then return end
+    local frenchOffer=frenchEnchant and low:match("%f[%a]dispo%f[%A]") and not low:find("pas dispo",1,true)
+    if not (frenchOffer or (listedProfession and available) or low:match("%f[%a]lfw%f[%A]") or low:match("%f[%a]wts%f[%A]") or low:find("your mats",1,true)) then return end
     G.adverts[sender]={kind="advert",name=M.clean(text,140),owner=sender,heard=GetServerTime()}
     if M.count(G.adverts)>100 then
         local oldest

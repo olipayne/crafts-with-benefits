@@ -51,7 +51,7 @@ event(nil,"CHAT_MSG_CHANNEL","LF enchanter for minor speed boots","Buyer",nil,ni
 assert(G.customers.Buyer.recipe.name:find("Boots"))
 event(nil,"CHAT_MSG_CHANNEL","WTS Enchant Boots - Minor Speed","Other",nil,nil,nil,nil,nil,nil,"Trade")
 assert(G.adverts.Other and not G.customers.Other)
-for who,ad in pairs({SellerA="[Enchanting] [Tailoring] Available! <Fiery> /w me",SellerB="[Enchanting] LFW"}) do
+for who,ad in pairs({SellerA="[Enchanting] [Tailoring] Available! <Fiery> /w me",SellerB="[Enchanting] LFW",SellerC="[Enchantement: Ench. d'arme flamboyante] dispo pour 10 po (compo fourni)"}) do
     event(nil,"CHAT_MSG_CHANNEL",ad,who,nil,nil,nil,nil,nil,nil,"Trade - French 42")
     assert(G.adverts[who] and G.Model.matches(G.adverts[who].name,"enchanter"))
 end
@@ -69,11 +69,14 @@ G.show("Inbox"); G.show("Find"); assert(#frames==count)
 G.shareRecipe(G.exchange.db.recipes[20]); assert(G.copyPanel.field:GetText():find("mat=3%%20Dust"))
 SlashCmdList.CRAFTSWITHBENEFITS("run speed")
 assert(G.exchange.query=="run speed")
+G.adverts.Old={heard=9400}
+event(nil,"PLAYER_LOGIN")
+assert(G.adverts.SellerC and not G.adverts.Old)
 GetNumGuildMembers=function() return 1 end
 GetGuildRosterInfo=function() return "Guildie-Realm" end
 G.toggleScope()
 assert(G.allowed("Guildie-Realm") and not G.allowed("Stranger-Realm"))
-assert(not next(G.adverts) and not next(G.customers))
+assert(not next(G.adverts) and not next(G.customers) and not next(CraftsWithBenefitsDB.adverts))
 event(nil,"CHAT_MSG_CHANNEL","LF enchanter","Stranger-Realm",nil,nil,nil,nil,nil,nil,"Trade")
 assert(not next(G.customers))
 print("PASS guild-only collection, scope-change cleanup")

@@ -48,7 +48,7 @@ function E:search(query)
         end
     end
     self:send(nil,"Q",self.request,query)
-    return true, "Listening for crafters. Search again to refresh."
+    return true, "Listening for crafters. New matches appear here."
 end
 
 function E:emitOffer(target, token, id, recipe)

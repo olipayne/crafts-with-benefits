@@ -1,3 +1,7 @@
+## 0.1.1 — Orgrimmar finder fixes
+
+- Searching for an enchanter finds recent English and French profession adverts, including availability posts in Trade and Trade (Services). Recent adverts survive a reload on the same character for up to ten minutes from posting.
+
 ## 0.1.0 — first playable preview
 
 - Search known recipes and recent Trade adverts. Use gear links, effect aliases, zone or price ordering, and private favorites.
