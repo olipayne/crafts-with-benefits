@@ -42,3 +42,9 @@ python3 scripts/package.py
 The package appears in `dist/`. CI runs tests on both interpreters, checks the manifest, and verifies the release ZIP. A version tag matching the TOC runs release checks and attaches the installable ZIP to a GitHub release.
 
 Contributions and reproducible bug reports are welcome. Include the client build, language, addon version, and whether you tested with one or two players. MIT licensed.
+
+### Finding a crafter with Linked Inn installed
+
+Choose **Enchanting** in Find or type a profession into the search box. When Linked Inn 1.6.x is loaded, the finder can also show professions from its local directory for your realm and faction, seen in the last 24 hours. A directory result can open a whisper. Recent Trade adverts and direct quotes rank ahead of directory entries. Directory entries stay on your client and respect the guild-and-friends filter. This integration requires no server, account or separate sign-up.
+
+The Enchanting shortcut, navigation tabs, Search and Whisper use the client locale. Enchanting searches and common Trade phrases recognize English, French, German, Spanish, Italian, Portuguese, Russian, Simplified and Traditional Chinese, and Korean. Recipe names, slang and the remaining interface text have partial language coverage.

@@ -13,7 +13,7 @@ local function label(parent,x,y,text,font,w)
 end
 local function button(p,x,y,w,title,click)
     local b=CreateFrame("Button",nil,p,"UIPanelButtonTemplate")
-    b:SetSize(w,25); b:SetPoint("TOPLEFT",x,-y); b:SetText(title); b:SetScript("OnClick",click)
+    b:SetSize(w,25); b:SetPoint("TOPLEFT",x,-y); b:SetText(G.ui[title] or title); b:SetScript("OnClick",click)
     return b
 end
 local function input(p,x,y,w,text)
@@ -79,6 +79,7 @@ local function find()
         status(e:search(G.queryFrom(search:GetText()))); rerender()
     end
     search:SetScript("OnEnterPressed",run)
+    button(body,542,-8,128,G.enchantLabel,function() search:SetText(G.enchantLabel); run() end)
     button(body,328,20,72,"Search",run)
     local bags=button(body,407,20,130,e.useBags==false and "Crafter's mats" or "Use my bags",function(self)
         e.useBags=e.useBags==false
@@ -99,6 +100,7 @@ local function find()
         for _,r in pairs(G.adverts) do
             if G.allowed(r.owner) and e.io.now()-r.heard<600 and M.matches(r.name,e.query) then list[#list+1]=r end
         end
+        G.directoryResults(list,e.query)
         M.sort(list,e.io.zone(),e.cheapest,e.db.favorites)
         current=nil
         for _,r in ipairs(list) do if rowKey(r)==selected then current=r end end
@@ -106,7 +108,7 @@ local function find()
             local r=current
             if r.mats then
                 detail:SetText("You bring   "..G.materialText(r.held).."\nRecipe needs   "..G.materialText(M.pack(r.mats)))
-            else detail:SetText(r.kind=="advert" and r.name or "Another player remembers this recipe. Whisper to check availability.") end
+            else detail:SetText(r.kind=="directory" and "Profession recorded by Linked Inn. Whisper to ask about recipes, price and availability." or r.kind=="advert" and r.name or "Another player remembers this recipe. Whisper to check availability.") end
         else detail:SetText(#list>0 and "Select a crafter to see materials and contact options." or
             "Try an effect such as run speed, a recipe name, or shift-click a piece of gear into the search box.") end
         if favorite then favorite:SetEnabled(current~=nil); favorite:SetText(current and e.db.favorites[current.owner] and "Remove favorite" or "Save favorite") end
@@ -114,7 +116,8 @@ local function find()
             book:SetText(current and current.kind=="lead" and "Check availability" or "Request booking"); whisper:SetEnabled(current~=nil) end
         return list
     end,function(r)
-        local title=(selected==rowKey(r) and "> " or "")..r.name.."   ·   "..r.owner..(e.db.favorites[r.owner] and "   ·   Favorite" or "")
+        local title=(selected==rowKey(r) and "> " or "")..r.owner.."   ·   "..r.name..(e.db.favorites[r.owner] and "   ·   Favorite" or "")
+        if r.kind=="directory" then return r.owner.."   ·   "..r.name,"Linked Inn directory   ·   Availability unknown" end
         if r.kind=="advert" then return title,"Trade chat · seen "..math.floor((e.io.now()-r.heard)/60).." min ago" end
         if r.kind=="lead" then return title,"Recipe lead · availability unconfirmed" end
         return title,(r.total and M.money(r.total).." total" or r.note or "Checking price…").."   ·   "..r.zone.."   ·   "..r.meet
@@ -277,7 +280,7 @@ local function orders()
 end
 
 local panels={Find=find,Shop=shop,Orders=orders,Inbox=inbox}
-local containers,renderers={},{}
+local containers,renderers,tabButtons={},{},{}
 function G.show(name)
     if not G.exchange then return end
     if not window then
@@ -291,12 +294,13 @@ function G.show(name)
         footer=label(window,22,504,"","GameFontHighlightSmall",670)
         for i,title in ipairs({"Find","Shop","Inbox","Orders"}) do
             local dest=title
-            button(window,18+(i-1)*99,35,95,title,function() G.show(dest) end)
+            tabButtons[dest]=button(window,18+(i-1)*99,35,95,title,function() G.show(dest) end)
         end
     end
     window:SetScale(math.min(1,UIParent:GetWidth()/725,UIParent:GetHeight()/545))
     if body then body:Hide() end
     tab=name or "Find"; selected=""; page=0
+    for dest,b in pairs(tabButtons) do b:SetEnabled(dest~=tab) end
     body=containers[tab]
     if body then refreshList=renderers[tab]; body:Show()
     else

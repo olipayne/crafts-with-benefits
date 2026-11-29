@@ -1,3 +1,8 @@
+## 0.1.2 — profession discovery
+
+- Find recent same-faction Linked Inn profession leads on clients with Linked Inn installed. These results are local and labelled with their source.
+- Added an Enchanting shortcut, clearer seller names, localized navigation and multilingual Trade matching.
+
 ## 0.1.1 — Orgrimmar finder fixes
 
 - Searching for an enchanter finds recent English and French profession adverts, including availability posts in Trade and Trade (Services). Recent adverts survive a reload on the same character for up to ten minutes from posting.

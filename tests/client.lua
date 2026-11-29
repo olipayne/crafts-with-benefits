@@ -37,7 +37,7 @@ C_TradeSkillUI={GetBaseProfessionInfo=function() return {professionID=333} end,
     GetAllRecipeIDs=function() return {20,21} end,
     GetRecipeInfo=function(id) return {learned=id==20,name="Enchant Boots - Minor Speed"} end,
     GetRecipeSchematic=function() return {reagentSlotSchematics={{reagents={{itemID=12}},quantityRequired=3}}} end}
-for _,file in ipairs({"Model","Exchange","Client","Window"}) do
+for _,file in ipairs({"Model","Discovery","Exchange","Client","Window"}) do
     assert(loadfile("CraftsWithBenefits/"..file..".lua"))("CraftsWithBenefits",G)
 end
 local event=frames[1].scripts.OnEvent
@@ -81,3 +81,25 @@ event(nil,"CHAT_MSG_CHANNEL","LF enchanter","Stranger-Realm",nil,nil,nil,nil,nil
 assert(not next(G.customers))
 print("PASS guild-only collection, scope-change cleanup")
 print("PASS profession scan, foreign book guard, Trade inbox, linked gear, identity, navigation, share URL")
+
+for _,ad in ipairs({"[Verzauberkunst] verfügbar","[Encantamiento] disponible","[Incantamento] disponibile",
+    "[Encantamento] disponível","Наложение чар услуги","附魔接单","附魔接單","마법부여 제작해 드립니다"}) do
+    assert(G.tradeIntent(ad)=="seller" and G.Model.matches(ad,"enchanter"),ad)
+end
+assert(G.tradeIntent("suche Verzauberer")=="buyer")
+assert(G.tradeIntent("[Enchantement] pas dispo")=="closed")
+assert(G.Model.clean("ab附魔",4)=="ab")
+LinkedInnDB={realms={Realm={crafters={["Example-Realm"]={fac="Horde",seen=9999,profs={enchanting={name="Enchanting"}}}}}}}
+UnitFactionGroup=function() return "Horde" end
+local rows={}
+G.directoryResults(rows,"Verzauberkunst")
+assert(#rows==0)
+G.toggleScope()
+G.directoryResults(rows,"Verzauberkunst")
+assert(#rows==1 and rows[1].kind=="directory" and rows[1].owner=="Example")
+G.directoryResults(rows,"enchanter")
+assert(#rows==1)
+rows={}
+G.directoryResults(rows,"Crusader")
+assert(#rows==0)
+print("PASS multilingual trade and scoped local directory")

@@ -199,15 +199,17 @@ local function join()
         if JoinTemporaryChannel then JoinTemporaryChannel(channel) elseif JoinChannelByName then JoinChannelByName(channel) end
     end
 end
-local function onTrade(text,sender,base)
+local function onTrade(text,sender,base,channelID)
     if not ready() or type(base)~="string" or issecretvalue and (issecretvalue(text) or issecretvalue(sender) or issecretvalue(base)) then return end
     if not G.allowed(sender) then return end
     local trade=(_G.TRADE or "Trade"):lower()
     local channelName=base:lower():gsub("%s*%-.*$", "")
-    if channelName~=trade and channelName~="trade (services)" then return end
+    if channelID~=2 and channelName~=trade and channelName~="trade (services)" then return end
     text=text:gsub("|H.-|h(.-)|h","%1"):gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
     local low=text:lower()
-    if low:match("%f[%a]lf%f[%A]") or low:match("%f[%a]wtb%f[%A]") or low:find("looking for",1,true) then
+    local intent=G.tradeIntent(text)
+    if intent=="closed" then G.adverts[sender]=nil; return end
+    if intent=="buyer" then
         if not G.exchange:available() then return end
         local r=G.matchCustomer(low,G.exchange.db.recipes)
         if r then
@@ -222,11 +224,7 @@ local function onTrade(text,sender,base)
         end
         return
     end
-    local frenchEnchant=low:find("[enchantement",1,true)
-    local listedProfession=low:find("[enchanting]",1,true) or frenchEnchant
-    local available=low:match("%f[%a]available%f[%A]") and not low:match("%f[%a]not%s+available")
-    local frenchOffer=frenchEnchant and low:match("%f[%a]dispo%f[%A]") and not low:find("pas dispo",1,true)
-    if not (frenchOffer or (listedProfession and available) or low:match("%f[%a]lfw%f[%A]") or low:match("%f[%a]wts%f[%A]") or low:find("your mats",1,true)) then return end
+    if intent~="seller" then return end
     G.adverts[sender]={kind="advert",name=M.clean(text,140),owner=sender,heard=GetServerTime()}
     if M.count(G.adverts)>100 then
         local oldest
@@ -252,8 +250,8 @@ frame:SetScript("OnEvent",function(_,event,...)
             if before~=G.exchange.message then print("|cffffc66eCrafts With Benefits|r  "..G.exchange.message) end
         end
     elseif event=="CHAT_MSG_CHANNEL" then
-        local text,sender,_,_,_,_,_,_,base=...
-        onTrade(text,sender,base)
+        local text,sender,_,_,_,_,channelID,_,base=...
+        onTrade(text,sender,base,channelID)
     elseif event=="TRADE_SHOW" then
         local partner=GetUnitName("NPC",true)
         if partner then for _,o in pairs(G.exchange.orders) do
@@ -271,6 +269,7 @@ local slots={INVTYPE_FEET="boots",INVTYPE_HAND="gloves",INVTYPE_CHEST="chest",IN
     INVTYPE_WEAPONMAINHAND="weapon",INVTYPE_WEAPONOFFHAND="weapon",INVTYPE_SHIELD="shield"}
 function G.matchCustomer(text,recipes)
     -- Generic profession requests stay visibly generic. A tied recipe match needs clarification.
+    text=G.enchantTerms(text)
     local named={enchanter=333,enchant=333,blacksmith=164,tailor=197,leatherworker=165,lw=165,
         alchemist=171,engineer=202}
     local generic=false
@@ -297,6 +296,14 @@ function G.queryFrom(text)
     return text:match("|h%[(.-)%]|h") or text
 end
 function G.whisper(owner,body)
+    local tell=(ChatFrameUtil and ChatFrameUtil.SendTell) or ChatFrame_SendTell
+    local active=(ChatFrameUtil and ChatFrameUtil.GetActiveWindow) or ChatEdit_GetActiveWindow
+    if tell and active then
+        tell(owner)
+        local box=active()
+        if box then box:Insert(body) end
+        return
+    end
     local edit=ChatFrame_OpenChat or (ChatFrameUtil and ChatFrameUtil.OpenChat)
     if edit then edit("/w "..owner.." "..body,DEFAULT_CHAT_FRAME) end
 end
