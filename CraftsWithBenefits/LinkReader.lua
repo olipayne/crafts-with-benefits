@@ -1,6 +1,12 @@
 local _,G=...
 local active,tooltip
 local attempted={}
+-- A manual link click hands the profession window back to the player.
+if hooksecurefunc and type(SetItemRef)=="function" then
+    hooksecurefunc("SetItemRef",function(link)
+        if type(link)=="string" and link:match("^trade:") then active=nil end
+    end)
+end
 local function short(name) return name and name:match("^[^%-]+") end
 
 function G.enchantLink(text,guid)
@@ -36,7 +42,11 @@ function G.checkAdvertisedBooks()
     if active then
         local job=active
         if query~=job.query or G.adverts[job.ad.owner]~=job.ad then active=nil; return end
-        if read(job,api) or now-job.start>=6 then active=nil end
+        if read(job,api) or now-job.start>=6 then
+            active=nil
+            local linked,owner=api.IsTradeSkillLinked()
+            if linked and short(owner)==short(job.ad.owner) and api.CloseTradeSkill then api.CloseTradeSkill() end
+        end
         return
     end
     if not query or query=="" or G.enchantTerms(query)=="enchant" then return end

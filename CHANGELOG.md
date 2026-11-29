@@ -1,3 +1,7 @@
+## 0.1.4
+
+- Dismiss an automatically inspected profession book after checking it. A manual profession link click keeps the book open.
+
 ## 0.1.3 — advertised recipe books
 
 - Check advertised Enchanting books during a recipe search. Show learned matches with their source.
