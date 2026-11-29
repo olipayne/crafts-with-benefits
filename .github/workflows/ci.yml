@@ -17,7 +17,7 @@ jobs:
       - run: ${{ matrix.runtime }} tests/exchange.lua
       - run: ${{ matrix.runtime }} tests/client.lua
       - run: python3 scripts/package.py && unzip -t dist/*.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.runtime == 'lua5.1'
         with:
           name: CraftsWithBenefits
