@@ -3,6 +3,7 @@ local M=G.Model
 local window,body,footer,tab
 local page,refreshList=0,nil
 local selected,filter="", ""
+function G.findVisible() return tab=="Find" and window and window:IsShown() end
 local searchBox
 local function label(parent,x,y,text,font,w)
     local s=parent:CreateFontString(nil,"OVERLAY",font or "GameFontHighlight")
@@ -98,7 +99,11 @@ local function find()
         local list={}
         for _,r in pairs(e.rows) do list[#list+1]=r end
         for _,r in pairs(G.adverts) do
-            if G.allowed(r.owner) and e.io.now()-r.heard<600 and M.matches(r.name,e.query) then list[#list+1]=r end
+            if G.allowed(r.owner) and e.io.now()-r.heard<600 then
+                if r.verified and M.matches(r.verified.name,e.query) then
+                    list[#list+1]={kind="verified",name=r.verified.name,id=r.verified.id,owner=r.owner,heard=r.heard}
+                elseif M.matches(r.name,e.query) then list[#list+1]=r end
+            end
         end
         G.directoryResults(list,e.query)
         M.sort(list,e.io.zone(),e.cheapest,e.db.favorites)
@@ -108,7 +113,7 @@ local function find()
             local r=current
             if r.mats then
                 detail:SetText("You bring   "..G.materialText(r.held).."\nRecipe needs   "..G.materialText(M.pack(r.mats)))
-            else detail:SetText(r.kind=="directory" and "Profession recorded by Linked Inn. Whisper to ask about recipes, price and availability." or r.kind=="advert" and r.name or "Another player remembers this recipe. Whisper to check availability.") end
+            else detail:SetText(r.kind=="verified" and "Learned recipe verified in the advertised book. Whisper for a price and meeting place." or (r.kind=="directory" or r.kind=="broadcast") and "Profession recorded by Linked Inn. Whisper to ask about recipes, price and availability." or r.kind=="advert" and r.name or "Another player remembers this recipe. Whisper to check availability.") end
         else detail:SetText(#list>0 and "Select a crafter to see materials and contact options." or
             "Try an effect such as run speed, a recipe name, or shift-click a piece of gear into the search box.") end
         if favorite then favorite:SetEnabled(current~=nil); favorite:SetText(current and e.db.favorites[current.owner] and "Remove favorite" or "Save favorite") end
@@ -117,6 +122,8 @@ local function find()
         return list
     end,function(r)
         local title=(selected==rowKey(r) and "> " or "")..r.owner.."   ·   "..r.name..(e.db.favorites[r.owner] and "   ·   Favorite" or "")
+        if r.kind=="verified" then return title,"Learned recipe verified · Advertised profession link" end
+        if r.kind=="broadcast" then return r.owner.."   ·   "..r.name,"Linked Inn broadcast   ·   Heard "..math.floor((e.io.now()-r.heard)/60).." min ago   ·   Availability unknown" end
         if r.kind=="directory" then return r.owner.."   ·   "..r.name,"Linked Inn directory   ·   Availability unknown" end
         if r.kind=="advert" then return title,"Trade chat · seen "..math.floor((e.io.now()-r.heard)/60).." min ago" end
         if r.kind=="lead" then return title,"Recipe lead · availability unconfirmed" end
@@ -231,14 +238,14 @@ local function inbox()
         for _,r in pairs(G.customers) do list[#list+1]=r end
         table.sort(list,function(a,b) return a.heard>b.heard end)
         current=nil
-        for _,r in ipairs(list) do if selected==r.owner then current=r end end
+        for _,r in ipairs(list) do if selected==(r.key or r.owner) then current=r end end
         current=current or list[1]
         if reply then reply:SetEnabled(current~=nil) end
         detail:SetText(current and current.text or "Open your shop to see recent buyers asking for crafts in Trade chat.")
         return list
     end,function(r)
         return (current==r and "> " or "")..r.owner.."   ·   "..r.recipe.name,r.text
-    end,function(r) selected=r.owner; rerender() end)
+    end,function(r) selected=r.key or r.owner; rerender() end)
     reply=button(body,0,368,180,"Prepare reply",function()
         if not current then return end
         local recipe=current.recipe
@@ -315,6 +322,11 @@ end
 SLASH_CRAFTSWITHBENEFITS1="/cwb"
 SLASH_CRAFTSWITHBENEFITS2="/craftswithbenefits"
 SlashCmdList.CRAFTSWITHBENEFITS=function(text)
+    if text=="signal" then
+        local s=G.signal
+        print("CWB Linked Inn listener: channel "..(GetChannelName("LinkedInnSync") or 0)..", profession broadcasts "..s.count..", first "..(s.first or "--").."s, first enchanter "..(s.enchant or "--").."s since login.")
+        return
+    end
     if text=="shop" then G.show("Shop") elseif text=="orders" then G.show("Orders")
     else
         if text and text~="" and G.exchange then local _,msg=G.exchange:search(G.queryFrom(text)); G.exchange.message=msg end

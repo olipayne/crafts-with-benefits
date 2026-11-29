@@ -1,3 +1,8 @@
+## 0.1.3 — advertised recipe books
+
+- Check advertised Enchanting books during a recipe search. Show learned matches with their source.
+- Listen for standalone Linked Inn profession announcements and route matching public buyer requests to open shops.
+
 ## 0.1.2 — profession discovery
 
 - Find recent same-faction Linked Inn profession leads on clients with Linked Inn installed. These results are local and labelled with their source.

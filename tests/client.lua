@@ -37,7 +37,7 @@ C_TradeSkillUI={GetBaseProfessionInfo=function() return {professionID=333} end,
     GetAllRecipeIDs=function() return {20,21} end,
     GetRecipeInfo=function(id) return {learned=id==20,name="Enchant Boots - Minor Speed"} end,
     GetRecipeSchematic=function() return {reagentSlotSchematics={{reagents={{itemID=12}},quantityRequired=3}}} end}
-for _,file in ipairs({"Model","Discovery","Exchange","Client","Window"}) do
+for _,file in ipairs({"Model","Discovery","LinkReader","Exchange","Client","Window"}) do
     assert(loadfile("CraftsWithBenefits/"..file..".lua"))("CraftsWithBenefits",G)
 end
 local event=frames[1].scripts.OnEvent
@@ -47,6 +47,7 @@ C_TradeSkillUI.IsTradeSkillLinked=function() return true end
 C_TradeSkillUI.GetAllRecipeIDs=function() error("foreign book must not be scanned") end
 event(nil,"TRADE_SKILL_SHOW"); table.remove(timers,1)()
 assert(G.exchange:open())
+G.exchange.query="enchanter"
 event(nil,"CHAT_MSG_CHANNEL","LF enchanter for minor speed boots","Buyer",nil,nil,nil,nil,nil,nil,"Trade")
 assert(G.customers.Buyer.recipe.name:find("Boots"))
 event(nil,"CHAT_MSG_CHANNEL","WTS Enchant Boots - Minor Speed","Other",nil,nil,nil,nil,nil,nil,"Trade")
@@ -103,3 +104,48 @@ rows={}
 G.directoryResults(rows,"Crusader")
 assert(#rows==0)
 print("PASS multilingual trade and scoped local directory")
+LinkedInnDB=nil
+local function heard(msg,sender,dist)
+    event(nil,"CHAT_MSG_ADDON","LinkedInn",msg,dist or "CHANNEL",sender or "Crafter")
+end
+heard("H1|a|MAGE|enchanting~8c~8c~z|Realm|1")
+local live={}
+G.directoryResults(live,"enchanter")
+assert(#live==1 and live[1].kind=="broadcast")
+live={}
+G.directoryResults(live,"Crusader")
+assert(#live==0)
+heard("H1|a|MAGE|alchemy~8c~8c~z","Legacy")
+assert(G.broadcasts.Legacy)
+heard("H1|a|MAGE|alchemy~8c~8c~z|Other|1","Foreign")
+assert(not G.broadcasts.Foreign)
+assert(G.exchange:open())
+heard("R1|1|0|k|1|a|7ps|1o||","Buyer")
+assert(G.customers["Buyer/1"].recipe==G.exchange.db.recipes[20])
+heard("X1|1","Buyer")
+assert(not G.customers["Buyer/1"])
+heard("R1|1|0|zz|1|a|7ps|1o||","Buyer")
+assert(not G.customers["Buyer/1"])
+print("PASS standalone receiver, profession-only evidence, exact buyer requests and cancellation")
+G.exchange.query="Crusader"
+G.findVisible=function() return true end
+local link="|Htrade:Player-123-ABC:7413:333|h[Enchantement]|h"
+event(nil,"CHAT_MSG_CHANNEL",link,"Book Seller",nil,nil,nil,nil,2,nil,"Trade",nil,nil,"Player-123-ABC")
+local ad=assert(G.adverts["Book Seller"])
+assert(ad.link and not ad.verified)
+assert(not G.enchantLink(link,"Player-999-ABC"))
+C_TradeSkillUI.IsTradeSkillLinked=function() return true,"Book Seller" end
+C_TradeSkillUI.GetAllRecipeIDs=function() return {50} end
+local learned=false
+C_TradeSkillUI.GetRecipeInfo=function() return {name="Enchant Weapon - Crusader",learned=learned} end
+G.checkAdvertisedBooks(); G.checkAdvertisedBooks()
+assert(not ad.verified)
+learned=true
+C_TradeSkillUI.IsTradeSkillLinked=function() return true,"Other Seller" end
+G.checkAdvertisedBooks(); assert(not ad.verified)
+C_TradeSkillUI.IsTradeSkillLinked=function() return true,"Book Seller" end
+G.checkAdvertisedBooks(); assert(ad.verified.id==50 and not G.exchange.db.recipes[50])
+print("PASS link provenance, linked owner, learned recipe verification and separate own book")
+
+heard("H1|tp9emv|PALADIN|alchemy~7p~8c~1a;cooking~5~23~4||6940||J","Observed")
+assert(G.broadcasts.Observed.professions.alchemy)

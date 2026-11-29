@@ -48,3 +48,9 @@ Contributions and reproducible bug reports are welcome. Include the client build
 Choose **Enchanting** in Find or type a profession into the search box. When Linked Inn 1.6.x is loaded, the finder can also show professions from its local directory for your realm and faction, seen in the last 24 hours. A directory result can open a whisper. Recent Trade adverts and direct quotes rank ahead of directory entries. Directory entries stay on your client and respect the guild-and-friends filter. This integration requires no server, account or separate sign-up.
 
 The Enchanting shortcut, navigation tabs, Search and Whisper use the client locale. Enchanting searches and common Trade phrases recognize English, French, German, Spanish, Italian, Portuguese, Russian, Simplified and Traditional Chinese, and Korean. Recipe names, slang and the remaining interface text have partial language coverage.
+
+### Finding a specific enchant on a fresh client
+
+Run `/cwb Crusader` or enter the enchant in Find. CWB checks recent Enchanting links posted by their owners in Trade or nearby yells, one book at a time while Find is visible. A learned recipe found in that seller's book gets a **Learned recipe verified** result with a whisper action. Prices and availability still come from the seller. Text-only offers matching the active search carry the Trade chat label.
+
+In realm scope CWB also listens to profession announcements on LinkedInnSync without requiring Linked Inn on the buyer's client. These announcements establish a profession. An open CWB shop listens for public Linked Inn work requests for exact recipe IDs in its own learned book, including quantity, offered budget and who brings materials. Cancelled requests leave the inbox. Use `/cwb signal` to check how many profession announcements the listener accepted this session.

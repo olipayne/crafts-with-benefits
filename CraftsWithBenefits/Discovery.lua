@@ -55,13 +55,62 @@ function G.tradeIntent(text)
     if G.enchantTerms(s):find("enchant",1,true) and (contains(s,sellerWords) or contains(s,{"available"})) then return "seller" end
 end
 
+-- Direct H1 announcements only. No asks, replies, relays or saved records.
+local professions={alchemy=true,blacksmithing=true,enchanting=true,engineering=true,
+    leatherworking=true,tailoring=true,cooking=true,inscription=true,jewelcrafting=true,["first aid"]=true}
+G.broadcasts={}
+G.signal={count=0,start=0}
+function G.hearProfession(msg,who)
+    if #msg>255 or msg:sub(1,3)~="H1|" then return end
+    local realm=GetNormalizedRealmName()
+    local list,origin=msg:match("^H1|%w+|%u*|([^|]*)|([^|]*)")
+    if not list then list=msg:match("^H1|%w+|%u*|([^|]*)$") end
+    if not list or (origin and origin~="" and origin~=realm) then return end
+    local name,suffix=who:match("^(.-)%-(.+)$")
+    if suffix and suffix~=realm then return end
+    who=name or who
+    local found={}
+    for entry in (list..";"):gmatch("(.-);") do
+        local key,rank,max,count=entry:match("^([a-z ]+)~([a-z0-9]+)~([a-z0-9]+)~([a-z0-9%-]+)$")
+        if professions[key] and tonumber(rank,36) and tonumber(max,36) and (count=="-" or tonumber(count,36)) then found[key]=true end
+    end
+    if not next(found) then G.broadcasts[who]=nil; return end
+    local now=GetServerTime()
+    if not G.broadcasts[who] and M.count(G.broadcasts)>=200 then
+        local oldest
+        for k,r in pairs(G.broadcasts) do if not oldest or r.heard<G.broadcasts[oldest].heard then oldest=k end end
+        G.broadcasts[oldest]=nil
+    end
+    G.broadcasts[who]={heard=now,professions=found}
+    G.signal.count=G.signal.count+1
+    G.signal.first=G.signal.first or now-G.signal.start
+    if found.enchanting then G.signal.enchant=G.signal.enchant or now-G.signal.start end
+end
+
+local materialStatus={a="Buyer brings all mats",s="Buyer brings some mats",n="Buyer needs all mats"}
+function G.hearWork(msg,owner)
+    if #msg>255 then return end
+    local cancel=msg:match("^X1|([a-z0-9]+)$")
+    if cancel then G.customers[owner.."/"..cancel]=nil; return end
+    if not G.exchange:available() then return end
+    local id,recipe,qty,mats,price,ttl=msg:match("^R1|([a-z0-9]+)|[a-z0-9]+|([a-z0-9]+)|(%d+)|([asn])|([a-z0-9]+)|([a-z0-9]+)")
+    if not id or #id>6 then return end
+    local r=G.exchange.db.recipes[tonumber(recipe,36)]
+    qty,price,ttl=tonumber(qty),tonumber(price,36),tonumber(ttl,36)
+    if not r or qty<1 or qty>99 or price>999990000 or ttl<1 or ttl>14460 then return end
+    local key=owner.."/"..id
+    if not G.customers[key] and M.count(G.customers)>=80 then return end
+    local now=GetServerTime()
+    G.customers[key]={key=key,owner=owner,recipe=r,heard=now,expires=now+ttl,
+        text="Linked Inn request · "..qty.." × "..r.name.." · "..materialStatus[mats].." · Budget "..M.money(price)}
+end
+
 -- Optional local view of Linked Inn 1.6.x's same-realm directory.
 -- Directory rows are transient UI data. Only CWB's exchange creates leads or quotes.
 function G.directoryResults(list,query)
     if query=="" then return end
     local realms=type(LinkedInnDB)=="table" and LinkedInnDB.realms
     local realm=type(realms)=="table" and realms[GetNormalizedRealmName()]
-    if type(realm)~="table" or type(realm.crafters)~="table" then return end
     local present={}
     local suffix="-"..GetNormalizedRealmName()
     local function localName(key)
@@ -70,6 +119,19 @@ function G.directoryResults(list,query)
     end
     for _,r in ipairs(list) do present[localName(r.owner)]=true end
     local now=GetServerTime()
+    for owner,r in pairs(G.broadcasts) do
+        if now-r.heard>=900 then G.broadcasts[owner]=nil
+        elseif not present[owner] and G.allowed(owner) then
+            for profession in pairs(r.professions) do
+                if M.matches(profession,query) then
+                    list[#list+1]={kind="broadcast",owner=owner,name=profession,heard=r.heard}
+                    present[owner]=true
+                    break
+                end
+            end
+        end
+    end
+    if type(realm)~="table" or type(realm.crafters)~="table" then return end
     local faction=UnitFactionGroup("player")
     for key,c in pairs(realm.crafters) do
         if type(key)=="string" and type(c)=="table" and faction and c.fac==faction and type(c.profs)=="table"

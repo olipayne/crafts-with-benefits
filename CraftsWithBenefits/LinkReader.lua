@@ -1,0 +1,58 @@
+local _,G=...
+local active,tooltip
+local attempted={}
+local function short(name) return name and name:match("^[^%-]+") end
+
+function G.enchantLink(text,guid)
+    if type(guid)~="string" or #guid>64 then return end
+    for owner,spell in text:gmatch("|Htrade:(Player%-%w+%-%w+):(%d+):333|h") do
+        if owner==guid then return "trade:"..owner..":"..spell..":333" end
+    end
+end
+
+local function read(job,api)
+    if api.IsDataSourceChanging and api.IsDataSourceChanging() then return end
+    if api.IsTradeSkillReady and not api.IsTradeSkillReady() then return end
+    local linked,owner=api.IsTradeSkillLinked()
+    if not linked or short(owner)~=short(job.ad.owner) then return end
+    local profession=api.GetBaseProfessionInfo()
+    if not profession or profession.professionID~=333 then return end
+    local ids=api.GetAllRecipeIDs()
+    if not ids or #ids==0 then return end
+    for _,id in ipairs(ids) do
+        local info=api.GetRecipeInfo(id)
+        if info and info.learned and info.name and G.Model.matches(info.name,job.query) then
+            job.ad.verified={name=info.name,id=id}
+            return true
+        end
+    end
+end
+
+function G.checkAdvertisedBooks()
+    local api=C_TradeSkillUI
+    if not api or not api.IsTradeSkillLinked or not G.findVisible or not G.findVisible() or InCombatLockdown() or IsInInstance() then active=nil; return end
+    local query=G.exchange.query
+    local now=GetServerTime()
+    if active then
+        local job=active
+        if query~=job.query or G.adverts[job.ad.owner]~=job.ad then active=nil; return end
+        if read(job,api) or now-job.start>=6 then active=nil end
+        return
+    end
+    if not query or query=="" or G.enchantTerms(query)=="enchant" then return end
+    if (ProfessionsFrame and ProfessionsFrame:IsShown()) or (TradeSkillFrame and TradeSkillFrame:IsShown()) then return end
+    for link,stamp in pairs(attempted) do if now-stamp>=60 then attempted[link]=nil end end
+    for _,ad in pairs(G.adverts) do
+        if ad.link and now-ad.heard<600 and not attempted[ad.link] and G.allowed(ad.owner)
+            and not (ad.verified and G.Model.matches(ad.verified.name,query)) then
+            attempted[ad.link]=now
+            active={ad=ad,query=query,start=now}
+            tooltip=tooltip or CreateFrame("GameTooltip","CraftsWithBenefitsBookTip",UIParent,"GameTooltipTemplate")
+            tooltip:SetOwner(UIParent,"ANCHOR_NONE")
+            local ok=pcall(tooltip.SetHyperlink,tooltip,ad.link)
+            tooltip:Hide()
+            if not ok then active=nil end
+            return
+        end
+    end
+end

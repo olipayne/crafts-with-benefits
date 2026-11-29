@@ -44,6 +44,7 @@ function G.toggleScope()
     e.db.social=not e.db.social
     refreshContacts()
     e.rows,e.db.leads,G.adverts,G.customers,queue={},{},{},{},{}
+    G.broadcasts={}
     e.db.adverts=G.adverts
     e.request=""
     e.message=e.db.social and "Discovery limited to guild and WoW friends. Search again." or "Realm discovery enabled. Search again."
@@ -182,29 +183,37 @@ local function login()
             end
         end,send=enqueue},db)
     refreshContacts()
+    G.signal.start=GetServerTime()
+    C_ChatInfo.RegisterAddonMessagePrefix("LinkedInn")
     C_ChatInfo.RegisterAddonMessagePrefix(prefix)
     C_Timer.NewTicker(0.25,flush)
     C_Timer.NewTicker(1,function()
+        G.checkAdvertisedBooks()
         G.exchange:prune()
         pruneAdverts()
         for who,entry in pairs(G.customers) do
-            if GetServerTime()-entry.heard>=600 then G.customers[who]=nil end
+            if GetServerTime()-entry.heard>=600 or (entry.expires and entry.expires<=GetServerTime()) then G.customers[who]=nil end
         end
         if G.refresh then G.refresh() end
     end)
     G.exchange:prune()
 end
 local function join()
+    if not G.exchange.db.social and (GetChannelName("LinkedInnSync") or 0)==0 then
+        local joinChannel=JoinTemporaryChannel or JoinChannelByName
+        if joinChannel then joinChannel("LinkedInnSync") end
+    end
     if not GetChannelName(channel) or GetChannelName(channel)==0 then
         if JoinTemporaryChannel then JoinTemporaryChannel(channel) elseif JoinChannelByName then JoinChannelByName(channel) end
     end
 end
-local function onTrade(text,sender,base,channelID)
+local function onTrade(text,sender,base,channelID,guid)
     if not ready() or type(base)~="string" or issecretvalue and (issecretvalue(text) or issecretvalue(sender) or issecretvalue(base)) then return end
     if not G.allowed(sender) then return end
     local trade=(_G.TRADE or "Trade"):lower()
     local channelName=base:lower():gsub("%s*%-.*$", "")
     if channelID~=2 and channelName~=trade and channelName~="trade (services)" then return end
+    local link=G.enchantLink(text,guid)
     text=text:gsub("|H.-|h(.-)|h","%1"):gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
     local low=text:lower()
     local intent=G.tradeIntent(text)
@@ -224,8 +233,10 @@ local function onTrade(text,sender,base,channelID)
         end
         return
     end
-    if intent~="seller" then return end
-    G.adverts[sender]={kind="advert",name=M.clean(text,140),owner=sender,heard=GetServerTime()}
+    if intent~="seller" and not link then return end
+    if not link and (not G.exchange.query or G.exchange.query=="" or not M.matches(text,G.exchange.query)) then return end
+    local old=G.adverts[sender]
+    G.adverts[sender]={kind="advert",name=link and G.enchantLabel or M.clean(text,250),owner=sender,heard=GetServerTime(),link=link,verified=old and link and old.link==link and old.verified or nil}
     if M.count(G.adverts)>100 then
         local oldest
         for who,r in pairs(G.adverts) do if not oldest or r.heard<G.adverts[oldest].heard then oldest=who end end
@@ -240,6 +251,13 @@ frame:SetScript("OnEvent",function(_,event,...)
     elseif event=="CHAT_MSG_ADDON" then
         local p,msg,dist,who=...
         if not ready() or (issecretvalue and (issecretvalue(p) or issecretvalue(msg) or issecretvalue(who))) then return end
+        if p=="LinkedInn" and dist=="CHANNEL" and type(msg)=="string" and type(who)=="string"
+            and not G.exchange.db.social and not own(who) then
+            if not (C_FriendList and C_FriendList.IsIgnored and C_FriendList.IsIgnored(who)) then
+                if msg:sub(1,3)=="H1|" then G.hearProfession(msg,who) else G.hearWork(msg,who) end
+            end
+            return
+        end
         if p==prefix and not own(who) and (dist=="CHANNEL" or dist=="GUILD" or dist=="WHISPER") then
             if C_FriendList and C_FriendList.IsIgnored and C_FriendList.IsIgnored(who) then return end
             local op=msg:sub(1,1)
@@ -249,9 +267,14 @@ frame:SetScript("OnEvent",function(_,event,...)
             G.exchange:receive(who,msg,dist~="WHISPER" or (op=="Q" and trusted[fullName(who)]==true))
             if before~=G.exchange.message then print("|cffffc66eCrafts With Benefits|r  "..G.exchange.message) end
         end
-    elseif event=="CHAT_MSG_CHANNEL" then
-        local text,sender,_,_,_,_,channelID,_,base=...
-        onTrade(text,sender,base,channelID)
+    elseif event=="CHAT_MSG_CHANNEL" or event=="CHAT_MSG_YELL" then
+        local text,sender,_,_,_,_,channelID,_,base,_,_,guid=...
+        if event=="CHAT_MSG_YELL" then
+            if type(text)~="string" or (issecretvalue and (issecretvalue(text) or issecretvalue(guid))) or not G.enchantLink(text,guid) then return end
+            channelID=2
+            base=""
+        end
+        onTrade(text,sender,base,channelID,guid)
     elseif event=="TRADE_SHOW" then
         local partner=GetUnitName("NPC",true)
         if partner then for _,o in pairs(G.exchange.orders) do
@@ -261,7 +284,7 @@ frame:SetScript("OnEvent",function(_,event,...)
         end end
     elseif event~="GET_ITEM_INFO_RECEIVED" or (ProfessionsFrame and ProfessionsFrame:IsShown()) then scheduleScan() end
 end)
-for _,ev in ipairs({"PLAYER_LOGIN","PLAYER_ENTERING_WORLD","CHAT_MSG_ADDON","CHAT_MSG_CHANNEL",
+for _,ev in ipairs({"PLAYER_LOGIN","PLAYER_ENTERING_WORLD","CHAT_MSG_ADDON","CHAT_MSG_CHANNEL","CHAT_MSG_YELL",
     "TRADE_SKILL_SHOW","TRADE_SKILL_LIST_UPDATE","GET_ITEM_INFO_RECEIVED","TRADE_SHOW","GUILD_ROSTER_UPDATE","FRIENDLIST_UPDATE"}) do frame:RegisterEvent(ev) end
 
 local slots={INVTYPE_FEET="boots",INVTYPE_HAND="gloves",INVTYPE_CHEST="chest",INVTYPE_ROBE="chest",
