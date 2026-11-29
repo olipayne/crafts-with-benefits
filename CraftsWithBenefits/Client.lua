@@ -12,6 +12,41 @@ local function own(name)
     local short,realm=name:match("^(.-)%-(.+)$")
     return (short or name)==me and (not realm or realm==GetNormalizedRealmName())
 end
+local trusted,onlineFriends={},{}
+local function fullName(who)
+    if who:find("-",1,true) then return who end
+    return who.."-"..GetNormalizedRealmName()
+end
+local function refreshContacts()
+    trusted,onlineFriends={},{}
+    if GetNumGuildMembers and GetGuildRosterInfo then
+        for i=1,GetNumGuildMembers() do
+            local who=GetGuildRosterInfo(i)
+            if type(who)=="string" then trusted[fullName(who)]=true end
+        end
+    end
+    if C_FriendList and C_FriendList.GetNumFriends and C_FriendList.GetFriendInfoByIndex then
+        for i=1,C_FriendList.GetNumFriends() do
+            local f=C_FriendList.GetFriendInfoByIndex(i)
+            if f and f.name then
+                local who=fullName(f.name)
+                if f.connected and not trusted[who] then onlineFriends[#onlineFriends+1]=who end
+                trusted[who]=true
+            end
+        end
+    end
+end
+function G.allowed(who)
+    return not G.exchange.db.social or trusted[fullName(who)]==true
+end
+function G.toggleScope()
+    local e=G.exchange
+    e.db.social=not e.db.social
+    refreshContacts()
+    e.rows,e.db.leads,G.adverts,G.customers,queue={},{},{},{},{}
+    e.request=""
+    e.message=e.db.social and "Discovery limited to guild and WoW friends. Search again." or "Realm discovery enabled. Search again."
+end
 local function enqueue(target,msg)
     if not ready() then return false end
     local important=msg:match("^[BKXD]%s")~=nil
@@ -49,8 +84,13 @@ local function flush()
         end
     else
         local cid=GetChannelName(channel)
-        local delivered=cid and cid>0 and transmit(p.msg,"CHANNEL",tostring(cid))
+        local delivered=not G.exchange.db.social and cid and cid>0 and transmit(p.msg,"CHANNEL",tostring(cid))
         if IsInGuild() then delivered=transmit(p.msg,"GUILD") or delivered end
+        if G.exchange.db.social then
+            for i=1,math.min(12,#onlineFriends) do
+                delivered=enqueue(onlineFriends[i],p.msg) or delivered
+            end
+        end
         if not delivered then G.exchange.message="Discovery channel unavailable. Try again after joining the world." end
     end
 end
@@ -124,12 +164,13 @@ local function login()
     for _,k in ipairs({"recipes","fees","prices","leads","favorites"}) do db[k]=db[k] or {} end
     db.fee,db.meet=db.fee or 0,db.meet or ""
     G.adverts,G.customers={},{}
-    G.exchange=G.Exchange.new({now=GetServerTime,zone=zone,stock=G.stock,ready=ready,isMe=own,
+    G.exchange=G.Exchange.new({now=GetServerTime,zone=zone,stock=G.stock,ready=ready,isMe=own,allowed=G.allowed,
         invite=function(name)
             if ready() and (not IsInGroup() or UnitIsGroupLeader("player")) then
                 C_PartyInfo.InviteUnit(name)
             end
         end,send=enqueue},db)
+    refreshContacts()
     C_ChatInfo.RegisterAddonMessagePrefix(prefix)
     C_Timer.NewTicker(0.25,flush)
     C_Timer.NewTicker(1,function()
@@ -148,6 +189,7 @@ local function join()
 end
 local function onTrade(text,sender,base)
     if not ready() or type(base)~="string" or issecretvalue and (issecretvalue(text) or issecretvalue(sender) or issecretvalue(base)) then return end
+    if not G.allowed(sender) then return end
     local trade=(_G.TRADE or "Trade"):lower()
     if base:lower()~=trade and not base:lower():match("^trade%s*%-") then return end
     text=text:gsub("|H.-|h(.-)|h","%1"):gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
@@ -178,14 +220,18 @@ end
 frame:SetScript("OnEvent",function(_,event,...)
     if event=="PLAYER_LOGIN" then login(); return end
     if not G.exchange then return end
-    if event=="PLAYER_ENTERING_WORLD" then C_Timer.After(3,join); C_Timer.After(12,join)
+    if event=="GUILD_ROSTER_UPDATE" or event=="FRIENDLIST_UPDATE" then refreshContacts()
+    elseif event=="PLAYER_ENTERING_WORLD" then C_Timer.After(3,join); C_Timer.After(12,join)
     elseif event=="CHAT_MSG_ADDON" then
         local p,msg,dist,who=...
         if not ready() or (issecretvalue and (issecretvalue(p) or issecretvalue(msg) or issecretvalue(who))) then return end
         if p==prefix and not own(who) and (dist=="CHANNEL" or dist=="GUILD" or dist=="WHISPER") then
             if C_FriendList and C_FriendList.IsIgnored and C_FriendList.IsIgnored(who) then return end
+            local op=msg:sub(1,1)
+            if not G.allowed(who) and not (op=="K" or op=="D" or op=="X") then return end
+            if G.exchange.db.social and dist=="CHANNEL" then return end
             local before=G.exchange.message
-            G.exchange:receive(who,msg,dist~="WHISPER")
+            G.exchange:receive(who,msg,dist~="WHISPER" or (op=="Q" and trusted[fullName(who)]==true))
             if before~=G.exchange.message then print("|cffffc66eCrafts With Benefits|r  "..G.exchange.message) end
         end
     elseif event=="CHAT_MSG_CHANNEL" then
@@ -201,7 +247,7 @@ frame:SetScript("OnEvent",function(_,event,...)
     elseif event~="GET_ITEM_INFO_RECEIVED" or (ProfessionsFrame and ProfessionsFrame:IsShown()) then scheduleScan() end
 end)
 for _,ev in ipairs({"PLAYER_LOGIN","PLAYER_ENTERING_WORLD","CHAT_MSG_ADDON","CHAT_MSG_CHANNEL",
-    "TRADE_SKILL_SHOW","TRADE_SKILL_LIST_UPDATE","GET_ITEM_INFO_RECEIVED","TRADE_SHOW"}) do frame:RegisterEvent(ev) end
+    "TRADE_SKILL_SHOW","TRADE_SKILL_LIST_UPDATE","GET_ITEM_INFO_RECEIVED","TRADE_SHOW","GUILD_ROSTER_UPDATE","FRIENDLIST_UPDATE"}) do frame:RegisterEvent(ev) end
 
 local slots={INVTYPE_FEET="boots",INVTYPE_HAND="gloves",INVTYPE_CHEST="chest",INVTYPE_ROBE="chest",
     INVTYPE_WRIST="bracer",INVTYPE_CLOAK="cloak",INVTYPE_WEAPON="weapon",INVTYPE_2HWEAPON="weapon",

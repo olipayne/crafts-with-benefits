@@ -54,7 +54,7 @@ end
 function E:emitOffer(target, token, id, recipe)
     local now = self.io.now()
     self:send(target,"O",token,id,recipe.name,self.io.zone(),self.db.meet,
-        M.pack(recipe.mats),self.db.relay and now+86400 or 0)
+        M.pack(recipe.mats),self.db.relay and not self.db.social and now+86400 or 0)
 end
 
 function E:ask(row, useBags)
@@ -179,7 +179,7 @@ function E:receive(sender,wire,public)
         local id=M.integer(f[3],9999999)
         if f[2]~=self.request or not id or #f[4]>90 or not M.matches(f[4],self.query) then return end
         local owner=op=="O" and sender or f[5]
-        if not validName(owner) or self.io.isMe(owner) then return end
+        if not validName(owner) or self.io.isMe(owner) or (self.io.allowed and not self.io.allowed(owner)) then return end
         local k=key(owner,id)
         local expires=M.integer(f[op=="O" and 8 or 6],now+86460)
         if op=="O" then

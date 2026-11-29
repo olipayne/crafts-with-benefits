@@ -17,7 +17,9 @@ Unzip the release into `World of Warcraft/_forever_/Interface/AddOns/`. The mani
 
 ## How matching works
 
-One search goes over the guild and custom addon channel. Open shops reply directly. Each seller returns up to six matches per query; use a more specific search to narrow broad terms. The buyer sends just the quantities contributed to that recipe. The seller computes a 90-second quote from their fee, unit prices, and unreserved bag stock.
+Choose **Scope: realm** in Find to switch to guild and WoW friends only. Changing scope clears cached leads and chat observations. Restricted searches use guild messages and direct requests to up to twelve online WoW friends outside your guild. Restricted shops return direct replies without permission to relay.
+
+In realm mode, one search goes over the guild and custom addon channel. Open shops reply directly. Each seller returns up to six matches per query; use a more specific search to narrow broad terms. The buyer sends just the quantities contributed to that recipe. The seller computes a 90-second quote from their fee, unit prices, and unreserved bag stock.
 
 With **Recipe referrals** enabled, the buyer may cache the recipe and its original deadline for up to 24 hours. When a later search matches, a peer can return up to three leads. A relayed lead cannot be relayed again. Select **Check availability** to get a direct response. Queries and direct lookup requests are rate-limited; outbound messages use a bounded queue. Trade-chat observations expire after ten minutes. This protocol has no external account or server dependency.
 

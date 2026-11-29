@@ -59,4 +59,12 @@ G.show("Inbox"); G.show("Find"); assert(#frames==count)
 G.shareRecipe(G.exchange.db.recipes[20]); assert(G.copyPanel.field:GetText():find("mat=3%%20Dust"))
 SlashCmdList.CRAFTSWITHBENEFITS("run speed")
 assert(G.exchange.query=="run speed")
+GetNumGuildMembers=function() return 1 end
+GetGuildRosterInfo=function() return "Guildie-Realm" end
+G.toggleScope()
+assert(G.allowed("Guildie-Realm") and not G.allowed("Stranger-Realm"))
+assert(not next(G.adverts) and not next(G.customers))
+event(nil,"CHAT_MSG_CHANNEL","LF enchanter","Stranger-Realm",nil,nil,nil,nil,nil,nil,"Trade")
+assert(not next(G.customers))
+print("PASS guild-only collection, scope-change cleanup")
 print("PASS profession scan, foreign book guard, Trade inbox, linked gear, identity, navigation, share URL")

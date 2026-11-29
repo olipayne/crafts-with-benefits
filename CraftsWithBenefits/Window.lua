@@ -136,6 +136,11 @@ local function find()
     favorite=button(body,300,377,145,"Save favorite",function()
         if current then e.db.favorites[current.owner]=not e.db.favorites[current.owner] or nil; rerender() end
     end)
+    button(body,455,377,215,e.db.social and "Guild & friends only" or "Scope: realm",function(self)
+        G.toggleScope()
+        self:SetText(e.db.social and "Guild & friends only" or "Scope: realm")
+        G.refresh()
+    end)
     rerender()
 end
 
