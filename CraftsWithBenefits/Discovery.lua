@@ -93,13 +93,16 @@ function G.hearProfession(msg,who)
     local list,origin=msg:match("^H1|%w+|%u*|([^|]*)|([^|]*)")
     if not list then list=msg:match("^H1|%w+|%u*|([^|]*)$") end
     if not list or (origin and origin~="" and origin~=realm) then return end
-    local name,suffix=who:match("^(.-)%-(.+)$")
-    if suffix and suffix~=realm then return end
+    local name,suffix=who:match("^(.-)%-(.*)$")
+    if suffix and suffix~="" and suffix~=realm then return end
     who=name or who
-    local found={}
+    local found,counts={},{}
     for entry in (list..";"):gmatch("(.-);") do
         local key,rank,max,count=entry:match("^([a-z ]+)~([a-z0-9]+)~([a-z0-9]+)~([a-z0-9%-]+)$")
-        if professions[key] and tonumber(rank,36) and tonumber(max,36) and (count=="-" or tonumber(count,36)) then found[key]=true end
+        if professions[key] and tonumber(rank,36) and tonumber(max,36) and (count=="-" or tonumber(count,36)) then
+            found[key]=true
+            counts[key]=tonumber(count,36) or 0
+        end
     end
     if not next(found) then G.broadcasts[who]=nil; return end
     local now=GetServerTime()
@@ -108,7 +111,11 @@ function G.hearProfession(msg,who)
         for k,r in pairs(G.broadcasts) do if not oldest or r.heard<G.broadcasts[oldest].heard then oldest=k end end
         G.broadcasts[oldest]=nil
     end
-    G.broadcasts[who]={heard=now,professions=found}
+    local ver=msg:match("^H1|([a-z0-9]+)|")
+    local r=G.broadcasts[who]
+    if not r or r.version~=ver then r={version=ver}; G.broadcasts[who]=r end
+    r.heard,r.professions,r.counts=now,found,counts
+    r.sid=msg:match("^H1|[^|]*|[^|]*|[^|]*|[^|]*|(%d+)")
     G.signal.count=G.signal.count+1
     G.signal.first=G.signal.first or now-G.signal.start
     if found.enchanting then G.signal.enchant=G.signal.enchant or now-G.signal.start end
@@ -149,7 +156,19 @@ function G.directoryResults(list,query)
     for owner,r in pairs(G.broadcasts) do
         if now-r.heard>=900 then G.broadcasts[owner]=nil
         elseif not present[owner] and G.allowed(owner) then
+            local id,name=G.sharedRecipe(r,query)
+            if id then
+                local selling
+                for _,ad in pairs(G.adverts) do
+                    local prof=ad.profession and G.professions[ad.profession]
+                    if localName(ad.owner)==owner and ad.selling and now-ad.selling<600 and prof and
+                        r.professions[prof[1]:lower()] and r.lines and r.lines[id]==prof[1]:lower() then selling=ad.selling; break end
+                end
+                list[#list+1]={kind="shared",id=id,owner=owner,name=name,heard=r.heard,selling=selling}
+                present[owner]=true
+            end
             for profession in pairs(r.professions) do
+                if present[owner] then break end
                 if M.matches(profession,query) or professions[profession] and G.professionID(profession)==G.professionID(query) then
                     list[#list+1]={kind="broadcast",owner=owner,name=G.professionLabel(G.professionID(profession)),heard=r.heard}
                     present[owner]=true

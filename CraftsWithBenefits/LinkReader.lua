@@ -55,8 +55,9 @@ function G.checkAdvertisedBooks()
     if not query or query=="" or G.professionID(query) then return end
     if (ProfessionsFrame and ProfessionsFrame:IsShown()) or (TradeSkillFrame and TradeSkillFrame:IsShown()) then return end
     for link,stamp in pairs(attempted) do if now-stamp>=60 then attempted[link]=nil end end
+    local line=G.searchProfession(query)
     for key,ad in pairs(G.adverts) do
-        if ad.link and now-ad.heard<600 and not attempted[ad.link.."|"..query] and G.allowed(ad.owner)
+        if ad.link and (not line or line==(ad.profession or 333)) and now-ad.heard<600 and not attempted[ad.link.."|"..query] and G.allowed(ad.owner)
             and not (ad.verified and G.Model.matches(ad.verified.name,query)) then
             attempted[ad.link.."|"..query]=now
             active={key=key,ad=ad,query=query,start=now}

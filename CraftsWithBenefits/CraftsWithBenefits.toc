@@ -1,13 +1,14 @@
 ## Interface: 16001
 ## Title: Crafts With Benefits
 ## Notes: Find a crafter, compare material-aware quotes and arrange a trade.
-## Version: 0.2.0
+## Version: 0.2.1
 ## Author: Crafts With Benefits contributors
 ## SavedVariablesPerCharacter: CraftsWithBenefitsDB
 ## IconTexture: Interface\Icons\Trade_Engraving
 ## AddonCompartmentFunc: CraftsWithBenefits_Open
 Model.lua
 Discovery.lua
+ProfessionSync.lua
 Exchange.lua
 LinkReader.lua
 Client.lua

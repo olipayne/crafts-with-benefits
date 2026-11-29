@@ -82,7 +82,8 @@ function M.sort(rows, zone, cheapest, favorites)
     table.sort(rows, function(a,b)
         local function rank(r)
             if r.total then return 0 end
-            return ({live=1, verified=2, advert=3, lead=4,broadcast=5,directory=6})[r.kind] or 4
+            if r.selling and (r.kind=="verified" or r.kind=="shared") then return 1 end
+            return ({live=1, verified=2, shared=3, advert=3, lead=4,broadcast=5,directory=6})[r.kind] or 4
         end
         if rank(a) ~= rank(b) then return rank(a) < rank(b) end
         if cheapest and a.total and b.total and a.total ~= b.total then return a.total < b.total end

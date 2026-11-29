@@ -46,7 +46,7 @@ Contributions and reproducible bug reports are welcome. Include the client build
 
 ### Finding crafters before they install CWB
 
-CWB listens to same-realm Linked Inn profession announcements even when the buyer has only CWB installed. During an item search, CWB can also check a seller’s publicly linked profession book for a learned recipe. Gathering professions can appear as profession leads. Quotes require a supported recipe.
+With only CWB installed, the buyer sends a login greeting on the shared profession channel. CWB matches the recipes other players share, keeps recently heard lists across reloads for 15 minutes, and can request a missing list from a recent peer advertising recipe data during a recipe search. A recipe match shows what the crafter knows. A recent sale advert or a current shop quote provides separate evidence that they are taking work. During an item search, CWB can also check a seller’s publicly linked profession book for a learned recipe. Gathering professions can appear as profession leads. Quotes require a supported recipe.
 
 Choose **Professions** in Find or type a profession into the search box. When Linked Inn 1.6.x is loaded, the finder can also show professions from its local directory for your realm and faction, seen in the last 24 hours. A directory result can open a whisper. Recent Trade adverts and direct quotes rank ahead of directory entries. Directory entries stay on your client and respect the guild-and-friends filter. This integration requires no server, account or separate sign-up.
 

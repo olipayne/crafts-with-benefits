@@ -150,7 +150,7 @@ local function find()
         for _,r in pairs(G.adverts) do
             if G.allowed(r.owner) and e.io.now()-r.heard<600 then
                 if r.verified and M.matches(r.verified.name,e.query) then
-                    list[#list+1]={kind="verified",name=r.verified.name,id=r.verified.id,owner=r.owner,heard=r.heard}
+                    list[#list+1]={kind="verified",name=r.verified.name,id=r.verified.id,owner=r.owner,heard=r.heard,selling=r.selling and e.io.now()-r.selling<600 and r.selling}
                 elseif M.matches(r.name,e.query) or (r.profession and r.profession==G.professionID(e.query)) then list[#list+1]=r end
             end
         end
@@ -164,16 +164,24 @@ local function find()
             local r=current
             if r.mats then
                 detail:SetText("You bring   "..G.materialText(r.held).."\nRecipe needs   "..G.materialText(M.pack(r.mats)))
-            else detail:SetText(r.kind=="verified" and "Learned recipe verified in the advertised book. Whisper for a price and meeting place." or (r.kind=="directory" or r.kind=="broadcast") and "Profession recorded by Linked Inn. Whisper to ask about recipes, price and availability." or r.kind=="advert" and r.name or "Another player remembers this recipe. Whisper to check availability.") end
-        else detail:SetText(#list>0 and "Select a crafter to see materials and contact options." or
-            "Try an effect such as run speed, a recipe name, or shift-click the item you want made.") end
+            else detail:SetText(r.kind=="shared" and (r.selling and "The crafter shared this recipe and recently advertised this profession. Whisper for current terms." or "The crafter shared this recipe through Linked Inn. Availability and price are unknown.") or r.kind=="verified" and "Learned recipe verified in the advertised book. Whisper for a price and meeting place." or (r.kind=="directory" or r.kind=="broadcast") and "Profession recorded by Linked Inn. Whisper to ask about recipes, price and availability." or r.kind=="advert" and r.name or "Another player remembers this recipe. Whisper to check availability.") end
+        elseif #list>0 then detail:SetText("Select a crafter to see materials and contact options.")
+        elseif e.query~="" and not e.db.social then
+            local n=M.count(G.broadcasts)
+            detail:SetText(n==0 and "Listening for crafters’ profession announcements. Matches appear here as they arrive." or
+                ("Heard from "..n.." crafters recently. Waiting for a match for “"..e.query.."”."))
+        else detail:SetText("Search a profession or recipe, or shift-click the item you want made.") end
         if favorite then favorite:SetEnabled(current~=nil); favorite:SetText(current and e.db.favorites[current.owner] and "Remove favorite" or "Save favorite") end
         if book then book:SetEnabled(current and (current.total~=nil or current.kind=="lead") or false)
             book:SetText(current and current.kind=="lead" and "Check availability" or "Request booking"); whisper:SetEnabled(current~=nil) end
         return list
     end,function(r)
         local title=(selected==rowKey(r) and "> " or "")..r.owner.."   ·   "..r.name..(e.db.favorites[r.owner] and "   ·   Favorite" or "")
-        if r.kind=="verified" then return title,"Learned recipe verified · Advertised profession link" end
+        if r.kind=="verified" then
+            local selling=r.selling and e.io.now()-r.selling<600
+            return title,selling and "Learned recipe verified · Recently advertised for work" or "Learned recipe verified · Availability unknown"
+        end
+        if r.kind=="shared" then return title,r.selling and "Recipe shared by crafter · Recently advertised for work" or "Recipe shared by this crafter · Availability unknown" end
         if r.kind=="broadcast" then return r.owner.."   ·   "..r.name,"Linked Inn broadcast   ·   Heard "..math.floor((e.io.now()-r.heard)/60).." min ago   ·   Availability unknown" end
         if r.kind=="directory" then return r.owner.."   ·   "..r.name,"Linked Inn directory   ·   Availability unknown" end
         if r.kind=="advert" then return title,"Trade chat · seen "..math.floor((e.io.now()-r.heard)/60).." min ago" end

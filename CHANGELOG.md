@@ -1,3 +1,9 @@
+## 0.2.1 — cold-start discovery
+
+- Introduce the buyer on the shared profession channel after joining it. Keep recently heard profession and recipe lists across UI reloads for up to 15 minutes.
+- Match exact recipe searches to the lists crafters share, even with Linked Inn disabled on the buyer. Rate-limit requests for missing lists and prioritize recent peers advertising actual recipe counts, with same-server peers first.
+- Distinguish a shared recipe from a matching seller advertisement and an open-shop quote.
+
 ## 0.2.0 — professions and resale
 
 - Browse professions or search by role, recipe or linked item. Open CWB shops can answer a profession search with material-aware quotes for matching recipes.

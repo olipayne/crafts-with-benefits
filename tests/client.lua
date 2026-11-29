@@ -37,7 +37,7 @@ C_TradeSkillUI={GetBaseProfessionInfo=function() return {professionID=333} end,
     GetAllRecipeIDs=function() return {20,21} end,
     GetRecipeInfo=function(id) return {learned=id==20,name="Enchant Boots - Minor Speed"} end,
     GetRecipeSchematic=function() return {reagentSlotSchematics={{reagents={{itemID=12}},quantityRequired=3}}} end}
-for _,file in ipairs({"Model","Discovery","LinkReader","Exchange","Client","Window"}) do
+for _,file in ipairs({"Model","Discovery","ProfessionSync","LinkReader","Exchange","Client","Window"}) do
     assert(loadfile("CraftsWithBenefits/"..file..".lua"))("CraftsWithBenefits",G)
 end
 local event=frames[1].scripts.OnEvent
@@ -166,3 +166,37 @@ for id,names in pairs(G.professions) do
     assert(G.professionID(names[1])==id and G.professionID(names[2])==id)
 end
 print("PASS multiple advertised professions, matching linked profession, tailoring recipe and profession aliases")
+
+C_Spell={GetSpellName=function(id) if id==18405 then return "Runecloth Bag" end end}
+heard("H1|a|MAGE|tailoring~8c~8c~1|Realm|1","Bag Maker")
+local chunk="tailoring~8c~8c~~e79"
+heard("D1|a|2|2|"..chunk:sub(12),"Bag Maker","WHISPER")
+heard("D1|a|1|2|"..chunk:sub(1,11),"Bag Maker","WHISPER")
+local results={}
+G.directoryResults(results,"Runecloth Bag")
+assert(#results==1 and results[1].kind=="shared" and results[1].owner=="Bag Maker")
+event(nil,"PLAYER_LOGIN")
+results={}
+G.directoryResults(results,"Runecloth Bag")
+assert(#results==1)
+heard("H1|b|MAGE|tailoring~8c~8c~1|Realm|1","Bag Maker")
+assert(not G.broadcasts["Bag Maker"].ids)
+print("PASS standalone recipe sync, out-of-order fragments, reload and version invalidation")
+UnitGUID=function() return "Player-42-ABC" end
+UnitClass=function() return "Mage","MAGE" end
+GetChannelName=function() return 7 end
+local sent={}
+C_ChatInfo.SendAddonMessage=function(_,msg,route,who) sent[#sent+1]={msg,route,who}; return 0 end
+G.broadcasts={}
+G.exchange.db.social=false
+G.exchange.query="Runecloth Bag"
+GetServerTime=function() return 10015 end
+C_Spell.GetSpellInfo=function() return {spellID=18405} end
+C_TradeSkillUI.GetProfessionInfoByRecipeID=function() return {professionID=197} end
+heard("H1|c|MAGE|tailoring~8c~8c~2|Realm|42","Local Tailor")
+heard("H1|b|MAGE|tailoring~8c~8c~2|Realm|99","Remote Tailor")
+heard("H1|a|MAGE|alchemy~8c~8c~2|Realm|42","Local Alchemist")
+G.syncDiscovery();G.syncDiscovery()
+assert(#sent==2 and sent[1][1]=="H1|0|MAGE||Realm|42||J")
+assert(sent[2][1]=="Q1|c" and sent[2][3]=="Local Tailor")
+print("PASS single login greeting and targeted same-server recipe request")

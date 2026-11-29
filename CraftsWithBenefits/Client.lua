@@ -45,6 +45,7 @@ function G.toggleScope()
     refreshContacts()
     e.rows,e.db.leads,G.adverts,G.customers,queue={},{},{},{},{}
     G.broadcasts={}
+    e.db.broadcasts=G.broadcasts
     e.db.adverts=G.adverts
     e.request=""
     e.message=e.db.social and "Discovery limited to guild and WoW friends. Search again." or "Realm discovery enabled. Search again."
@@ -175,6 +176,15 @@ local function login()
     db.fee,db.meet=db.fee or 0,db.meet or ""
     db.adverts=db.adverts or {}
     G.adverts,G.customers=db.adverts,{}
+    db.broadcasts=db.broadcasts or {}
+    G.broadcasts=db.broadcasts
+    for owner,r in pairs(G.broadcasts) do
+        if type(r)~="table" or type(r.heard)~="number" or r.heard>GetServerTime() or GetServerTime()-r.heard>=900 then
+            G.broadcasts[owner]=nil
+        else
+            r.parts,r.lastQuery,r.retry=nil,nil,nil
+        end
+    end
     pruneAdverts()
     G.exchange=G.Exchange.new({now=GetServerTime,zone=zone,stock=G.stock,ready=ready,isMe=own,allowed=G.allowed,
         invite=function(name)
@@ -188,6 +198,7 @@ local function login()
     C_ChatInfo.RegisterAddonMessagePrefix(prefix)
     C_Timer.NewTicker(0.25,flush)
     C_Timer.NewTicker(1,function()
+        G.syncDiscovery()
         G.checkAdvertisedBooks()
         G.exchange:prune()
         pruneAdverts()
@@ -241,7 +252,7 @@ local function onTrade(text,sender,base,channelID,guid)
             local key=sender.."/"..id
             local old=G.adverts[key]
             G.adverts[key]={kind="advert",name=G.professionLabel(id),profession=id,owner=sender,
-                heard=GetServerTime(),link=link,verified=old and old.link==link and old.verified}
+                heard=GetServerTime(),selling=intent=="seller" and GetServerTime() or (old and old.selling),link=link,verified=old and old.link==link and old.verified}
         end
     elseif intent=="seller" and G.exchange.query~="" and M.matches(text,G.exchange.query) then
         G.adverts[sender]={kind="advert",name=M.clean(text,250),owner=sender,heard=GetServerTime()}
@@ -260,10 +271,13 @@ frame:SetScript("OnEvent",function(_,event,...)
     elseif event=="CHAT_MSG_ADDON" then
         local p,msg,dist,who=...
         if not ready() or (issecretvalue and (issecretvalue(p) or issecretvalue(msg) or issecretvalue(who))) then return end
-        if p=="LinkedInn" and dist=="CHANNEL" and type(msg)=="string" and type(who)=="string"
+        if p=="LinkedInn" and (dist=="CHANNEL" or dist=="WHISPER") and type(msg)=="string" and type(who)=="string"
             and not G.exchange.db.social and not own(who) then
             if not (C_FriendList and C_FriendList.IsIgnored and C_FriendList.IsIgnored(who)) then
-                if msg:sub(1,3)=="H1|" then G.hearProfession(msg,who) else G.hearWork(msg,who) end
+                if msg:sub(1,3)=="D1|" then G.hearRecipes(msg,who)
+                elseif dist=="CHANNEL" then
+                    if msg:sub(1,3)=="H1|" then G.hearProfession(msg,who) else G.hearWork(msg,who) end
+                end
             end
             return
         end
