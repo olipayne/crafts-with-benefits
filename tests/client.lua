@@ -1,0 +1,62 @@
+-- Exercise actual addon entry points against a minimal Forever API fixture.
+local G,frames,timers,clicks={},{},{},{}
+local Widget={}
+local function noop() end
+local function widget()
+    local w={scripts={},shown=true}
+    setmetatable(w,{__index=function(_,k) return Widget[k] or (k:match("^[A-Z]") and noop or nil) end})
+    return w
+end
+function Widget:SetScript(event,fn) self.scripts[event]=fn end
+function Widget:CreateFontString() return widget() end
+function Widget:CreateTexture() return widget() end
+function Widget:SetText(v) self.value=v end
+function Widget:GetText() return self.value or "" end
+function Widget:IsShown() return self.shown end
+function Widget:Show() self.shown=true end
+function Widget:Hide() self.shown=false end
+function Widget:GetWidth() return 1400 end
+function Widget:GetHeight() return 900 end
+function CreateFrame()
+    local w=widget(); frames[#frames+1]=w; return w
+end
+UIParent=widget(); SlashCmdList={}; UISpecialFrames={}
+C_Timer={After=function(_,fn) timers[#timers+1]=fn end,NewTicker=noop}
+C_ChatInfo={RegisterAddonMessagePrefix=noop}
+GetTime=function() return 42 end
+GetServerTime=function() return 10000 end
+GetRealZoneText=function() return "Ironforge" end
+IsInInstance=function() return false end
+InCombatLockdown=IsInInstance
+GetNormalizedRealmName=function() return "Realm" end
+UnitName=function() return "Test","Surname" end
+C_Item={GetItemCount=function() return 2 end,GetItemNameByID=function() return "Dust" end,
+    GetItemInfoInstant=function() return 12,"Armor","Cloth","INVTYPE_FEET" end}
+Enum={CraftingReagentType={Basic=1},TradeskillRecipeType={Enchant=1}}
+C_TradeSkillUI={GetBaseProfessionInfo=function() return {professionID=333} end,
+    GetAllRecipeIDs=function() return {20,21} end,
+    GetRecipeInfo=function(id) return {learned=id==20,name="Enchant Boots - Minor Speed"} end,
+    GetRecipeSchematic=function() return {reagentSlotSchematics={{reagents={{itemID=12}},quantityRequired=3}}} end}
+for _,file in ipairs({"Model","Exchange","Client","Window"}) do
+    assert(loadfile("CraftsWithBenefits/"..file..".lua"))("CraftsWithBenefits",G)
+end
+local event=frames[1].scripts.OnEvent
+event(nil,"PLAYER_LOGIN"); event(nil,"TRADE_SKILL_SHOW"); table.remove(timers,1)()
+assert(G.exchange.db.recipes[20].mats[12]==3 and not G.exchange.db.recipes[21])
+C_TradeSkillUI.IsTradeSkillLinked=function() return true end
+C_TradeSkillUI.GetAllRecipeIDs=function() error("foreign book must not be scanned") end
+event(nil,"TRADE_SKILL_SHOW"); table.remove(timers,1)()
+assert(G.exchange:open())
+event(nil,"CHAT_MSG_CHANNEL","LF enchanter for minor speed boots","Buyer",nil,nil,nil,nil,nil,nil,"Trade")
+assert(G.customers.Buyer.recipe.name:find("Boots"))
+event(nil,"CHAT_MSG_CHANNEL","WTS Enchant Boots - Minor Speed","Other",nil,nil,nil,nil,nil,nil,"Trade")
+assert(G.adverts.Other and not G.customers.Other)
+assert(G.queryFrom("|Hitem:1|h[Slippers]|h")=="boots")
+assert(G.exchange.io.isMe("Test Surname-Realm") and not G.exchange.io.isMe("Test Other-Realm"))
+for _,tab in ipairs({"Find","Shop","Inbox","Orders","Find","Shop"}) do G.show(tab) end
+local count=#frames
+G.show("Inbox"); G.show("Find"); assert(#frames==count)
+G.shareRecipe(G.exchange.db.recipes[20]); assert(G.copyPanel.field:GetText():find("mat=3%%20Dust"))
+SlashCmdList.CRAFTSWITHBENEFITS("run speed")
+assert(G.exchange.query=="run speed")
+print("PASS profession scan, foreign book guard, Trade inbox, linked gear, identity, navigation, share URL")

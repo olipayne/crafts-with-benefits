@@ -1,0 +1,19 @@
+name: Publish release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y lua5.1
+      - run: lua5.1 tests/exchange.lua && lua5.1 tests/client.lua
+      - run: |
+          python3 scripts/package.py
+          test -f "dist/CraftsWithBenefits-${GITHUB_REF_NAME#v}.zip"
+          gh release create "$GITHUB_REF_NAME" dist/*.zip --verify-tag --title "Crafts With Benefits ${GITHUB_REF_NAME}" --notes-file CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
