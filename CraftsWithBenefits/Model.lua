@@ -41,9 +41,13 @@ end
 
 local aliases = {["run speed"]="minor speed", ["movement speed"]="minor speed",
     ["2h"]="two-handed", agi="agility", stam="stamina", str="strength", int="intellect"}
+local function enchantTerms(text)
+    return text:lower():gsub("%f[%a]enchanters?%f[%A]", "enchant"):gsub("%f[%a]enchanting%f[%A]", "enchant")
+end
+
 function M.matches(name, query)
-    local text = name:lower()
-    query = query:lower()
+    local text = enchantTerms(name)
+    query = enchantTerms(query)
     for phrase, replacement in pairs(aliases) do
         query = query:gsub("%f[%w]" .. phrase .. "%f[%W]", replacement)
     end

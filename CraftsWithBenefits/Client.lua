@@ -191,7 +191,8 @@ local function onTrade(text,sender,base)
     if not ready() or type(base)~="string" or issecretvalue and (issecretvalue(text) or issecretvalue(sender) or issecretvalue(base)) then return end
     if not G.allowed(sender) then return end
     local trade=(_G.TRADE or "Trade"):lower()
-    if base:lower()~=trade and not base:lower():match("^trade%s*%-") then return end
+    local channelName=base:lower():gsub("%s*%-.*$", "")
+    if channelName~=trade and channelName~="trade (services)" then return end
     text=text:gsub("|H.-|h(.-)|h","%1"):gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
     local low=text:lower()
     if low:match("%f[%a]lf%f[%A]") or low:match("%f[%a]wtb%f[%A]") or low:find("looking for",1,true) then
@@ -209,7 +210,9 @@ local function onTrade(text,sender,base)
         end
         return
     end
-    if not (low:match("%f[%a]lfw%f[%A]") or low:match("%f[%a]wts%f[%A]") or low:find("your mats",1,true)) then return end
+    local listedProfession=low:find("[enchanting]",1,true)
+    local available=low:match("%f[%a]available%f[%A]") and not low:match("%f[%a]not%s+available")
+    if not ((listedProfession and available) or low:match("%f[%a]lfw%f[%A]") or low:match("%f[%a]wts%f[%A]") or low:find("your mats",1,true)) then return end
     G.adverts[sender]={kind="advert",name=M.clean(text,140),owner=sender,heard=GetServerTime()}
     if M.count(G.adverts)>100 then
         local oldest

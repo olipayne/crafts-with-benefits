@@ -51,6 +51,16 @@ event(nil,"CHAT_MSG_CHANNEL","LF enchanter for minor speed boots","Buyer",nil,ni
 assert(G.customers.Buyer.recipe.name:find("Boots"))
 event(nil,"CHAT_MSG_CHANNEL","WTS Enchant Boots - Minor Speed","Other",nil,nil,nil,nil,nil,nil,"Trade")
 assert(G.adverts.Other and not G.customers.Other)
+for who,ad in pairs({SellerA="[Enchanting] [Tailoring] Available! <Fiery> /w me",SellerB="[Enchanting] LFW"}) do
+    event(nil,"CHAT_MSG_CHANNEL",ad,who,nil,nil,nil,nil,nil,nil,"Trade - French 42")
+    assert(G.adverts[who] and G.Model.matches(G.adverts[who].name,"enchanter"))
+end
+event(nil,"CHAT_MSG_CHANNEL","[Enchanting] not available","Away",nil,nil,nil,nil,nil,nil,"Trade - French 42")
+event(nil,"CHAT_MSG_CHANNEL","LF ENCHANT","Customer",nil,nil,nil,nil,nil,nil,"Trade (Services) - French 42")
+assert(not G.adverts.Away and G.customers.Customer and not G.adverts.Customer)
+assert(G.Model.matches("Enchant Boots - Minor Speed","enchanter"))
+assert(not G.Model.matches("[Enchanting] LFW","Minor Speed"))
+print("PASS live advert formats, profession intent and services channel")
 assert(G.queryFrom("|Hitem:1|h[Slippers]|h")=="boots")
 assert(G.exchange.io.isMe("Test Surname-Realm") and not G.exchange.io.isMe("Test Other-Realm"))
 for _,tab in ipairs({"Find","Shop","Inbox","Orders","Find","Shop"}) do G.show(tab) end
